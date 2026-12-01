@@ -5,6 +5,7 @@ import type {
   CommissionCollection,
   CommissionRequest,
   StatementResult,
+  StatementShow,
   WholesalerCommission,
 } from "@/components/modules/commission";
 
@@ -32,7 +33,13 @@ const commissionApiSlice = apiSlice.injectEndpoints({
     // Every wholesaler's commission for a month.
     getCommissionStatements: builder.query<
       StatementResult,
-      { month?: string; searchTerm?: string; page?: number; limit?: number }
+      {
+        month?: string;
+        searchTerm?: string;
+        show?: StatementShow;
+        page?: number;
+        limit?: number;
+      }
     >({
       query: (params) => `/admin/commissions/statements${query(params)}`,
       transformResponse: (

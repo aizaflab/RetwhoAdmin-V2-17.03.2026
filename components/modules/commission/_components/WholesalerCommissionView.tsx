@@ -78,10 +78,11 @@ export default function WholesalerCommissionView({
   const [month, setMonth] = useState(initialMonth || "all");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
-  const { data, isLoading } = useGetWholesalerCommissionQuery(
-    { shopId, page, limit, ...(month !== "all" ? { month } : {}) },
-    { refetchOnMountOrArgChange: true },
-  );
+  const { data, isLoading, isFetching, isError, error } =
+    useGetWholesalerCommissionQuery(
+      { shopId, page, limit, ...(month !== "all" ? { month } : {}) },
+      { refetchOnMountOrArgChange: true },
+    );
   const [requestCommission, { isLoading: requesting }] =
     useRequestCommissionMutation();
   const [collectCommission, { isLoading: collecting }] =
@@ -105,15 +106,12 @@ export default function WholesalerCommissionView({
     methods.find((m) => m._id === methodId) ??
     methods.find((m) => m.isDefault) ??
     methods[0];
-  // Owed now — "due" counts fees being collected too; those cannot be taken again.
-  const owedPeriod = Math.max(
-    0,
-    (summary?.due ?? 0) - (summary?.inProgress ?? 0),
-  );
-  const owedAll = Math.max(
-    0,
-    (overall?.outstanding ?? 0) - (overall?.inProgress ?? 0),
-  );
+  // Owed now and not already being collected — exactly the fee rows the API
+  // would claim. Read straight from the server: `due − inProgress` mixed a
+  // month figure with an all-time one and under-reported the month whenever
+  // another month had a bank debit in flight.
+  const owedPeriod = summary?.owed ?? 0;
+  const owedAll = overall?.owedOverall ?? 0;
   const usePeriod = scope === "period" && !!period;
   const amount = usePeriod ? owedPeriod : owedAll;
   const openRequest = data?.requests.find((r) => r.status === "open");
@@ -190,7 +188,9 @@ export default function WholesalerCommissionView({
         <div>
           <p className="text-sm font-medium tabular-nums">{row.orderNumber}</p>
           <p className="text-xs text-muted-foreground">
-            {row.retailerShopId?.companyName ?? "—"}
+            {row.retailerShopId?.companyName ??
+              row.retailerShopId?.dbaName ??
+              "—"}
           </p>
         </div>
       ),
@@ -234,6 +234,22 @@ export default function WholesalerCommissionView({
       ),
     },
   ];
+
+  if (isError && !data) {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <Link
+          href={backHref}
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" /> Back to statements
+        </Link>
+        <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {getApiErrorMessage(error, "Could not load this wholesaler.")}
+        </p>
+      </div>
+    );
+  }
 
   if (isLoading || !data) {
     return (
@@ -295,8 +311,20 @@ export default function WholesalerCommissionView({
             <ArrowLeft className="size-4" />
           </Link>
           <div>
-            <h1 className="text-xl font-medium sm:text-2xl">
+            <h1 className="flex items-center gap-2 text-xl font-medium sm:text-2xl">
               {data.wholesaler.companyName}
+              {data.wholesaler.isDeleted ? (
+                <Badge variant="destructive" appearance="soft" size="sm">
+                  Deleted shop
+                </Badge>
+              ) : (
+                data.wholesaler.status &&
+                data.wholesaler.status !== "active" && (
+                  <Badge variant="warning" appearance="soft" size="sm">
+                    {data.wholesaler.status}
+                  </Badge>
+                )
+              )}
             </h1>
             <p className="text-sm text-muted-foreground">
               {[data.wholesaler.email, data.wholesaler.phoneNumber]
@@ -364,6 +392,7 @@ export default function WholesalerCommissionView({
         <Table<CommissionFeeRow>
           data={data.fees.data}
           columns={columns}
+          loading={isFetching}
           pagination
           page={page}
           setPage={setPage}

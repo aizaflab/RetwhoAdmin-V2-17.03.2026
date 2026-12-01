@@ -15,7 +15,14 @@ import {
   monthLabel,
   monthOptions,
 } from "../_data/commission";
-import type { StatementRow } from "../_types/commission.types";
+import type { StatementRow, StatementShow } from "../_types/commission.types";
+import { getApiErrorMessage } from "@/lib/apiError";
+
+const SHOW_OPTIONS: { value: StatementShow; label: string }[] = [
+  { value: "all", label: "All wholesalers" },
+  { value: "activity", label: "With commission" },
+  { value: "owing", label: "Owing only" },
+];
 
 /**
  * Every wholesaler's commission for a month: what it came to, what online
@@ -30,27 +37,30 @@ export default function CommissionStatementsView({
 }) {
   const router = useRouter();
   const [month, setMonth] = useState(currentMonth());
+  const [show, setShow] = useState<StatementShow>("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
   const debounced = useDebouncedValue(search);
 
-  const { data, isLoading, isFetching } = useGetCommissionStatementsQuery(
-    {
-      page,
-      limit,
-      ...(month !== "all" ? { month } : {}),
-      ...(debounced.trim() ? { searchTerm: debounced.trim() } : {}),
-    },
-    { refetchOnMountOrArgChange: true },
-  );
+  const { data, isLoading, isFetching, isError, error } =
+    useGetCommissionStatementsQuery(
+      {
+        page,
+        limit,
+        show,
+        ...(month !== "all" ? { month } : {}),
+        ...(debounced.trim() ? { searchTerm: debounced.trim() } : {}),
+      },
+      { refetchOnMountOrArgChange: true },
+    );
   const totals = data?.totals;
 
   const cards = [
     {
       label: `Commission · ${monthLabel(month === "all" ? null : month)}`,
       value: totals?.commission,
-      hint: `${totals?.orders ?? 0} orders`,
+      hint: `${totals?.orders ?? 0} orders · ${totals?.wholesalers ?? 0} wholesalers`,
     },
     {
       label: "Taken from online payments",
@@ -65,7 +75,7 @@ export default function CommissionStatementsView({
     {
       label: "Still owed",
       value: totals?.outstanding,
-      hint: `${fmtMoney(totals?.due)} of it from this period`,
+      hint: `${totals?.owingWholesalers ?? 0} wholesaler${totals?.owingWholesalers === 1 ? "" : "s"} · ${fmtMoney(totals?.inProgress)} being collected`,
       tone: "text-warning",
     },
   ];
@@ -76,11 +86,31 @@ export default function CommissionStatementsView({
       header: "Wholesaler",
       cell: (_v, row) => (
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-foreground">
-            {row.wholesaler.companyName}
+          <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+            <span className="truncate">{row.wholesaler.companyName}</span>
+            {row.wholesaler.isDeleted ? (
+              <Badge variant="destructive" appearance="soft" size="sm">
+                Deleted
+              </Badge>
+            ) : (
+              row.wholesaler.status &&
+              row.wholesaler.status !== "active" && (
+                <Badge variant="warning" appearance="soft" size="sm">
+                  {row.wholesaler.status}
+                </Badge>
+              )
+            )}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {row.orders} order{row.orders === 1 ? "" : "s"}
+          <p className="truncate text-xs text-muted-foreground">
+            {[
+              row.wholesaler.dbaName &&
+              row.wholesaler.dbaName !== row.wholesaler.companyName
+                ? `DBA ${row.wholesaler.dbaName}`
+                : null,
+              `${row.orders} order${row.orders === 1 ? "" : "s"}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         </div>
       ),
@@ -180,11 +210,22 @@ export default function CommissionStatementsView({
               setSearch(value);
               setPage(1);
             }}
-            placeholder="Search wholesalers..."
+            placeholder="Search name, DBA, email, phone..."
             startIcon={<SearchIcon className="h-4 w-4 text-muted-foreground" />}
             className="h-10 w-full bg-card sm:w-72"
           />
           <div className="sm:ml-auto sm:w-52">
+            <SimpleSelect
+              options={SHOW_OPTIONS}
+              value={show}
+              onChange={(value) => {
+                setShow(value as StatementShow);
+                setPage(1);
+              }}
+              className="h-10 rounded-md bg-card"
+            />
+          </div>
+          <div className="sm:w-52">
             <SimpleSelect
               options={monthOptions()}
               value={month}
@@ -196,6 +237,11 @@ export default function CommissionStatementsView({
             />
           </div>
         </div>
+        {isError && (
+          <p className="mb-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {getApiErrorMessage(error, "Could not load the statements.")}
+          </p>
+        )}
         <Table<StatementRow>
           data={data?.rows ?? []}
           columns={columns}
@@ -207,8 +253,16 @@ export default function CommissionStatementsView({
           setLimit={setLimit}
           totalData={data?.meta.total ?? 0}
           bordered
-          emptyMessage="No commission for this period"
-          emptyDescription="Commission shows here once orders are delivered or paid online."
+          emptyMessage={
+            show === "all"
+              ? "No wholesalers found"
+              : "No commission for this period"
+          }
+          emptyDescription={
+            show === "all"
+              ? "Every wholesaler on Retwho is listed here, $0 rows included."
+              : "Commission shows here once orders are delivered or paid online."
+          }
           headerColor="bg-muted/50"
           tableClassName="min-w-full"
           onRowClick={(row) =>

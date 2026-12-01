@@ -7,7 +7,6 @@ import {
   Package,
   Link2,
   ShoppingCart,
-  FileText,
   Settings,
   Megaphone,
   ShieldCheck,
@@ -85,8 +84,6 @@ export const ADMIN_MENU: AdminMenuItem[] = [
     requiredPermissions: [
       PERMISSIONS.WHOLESALER_LIST,
       PERMISSIONS.RETAILER_LIST,
-      PERMISSIONS.RESTAURANT_LIST,
-      PERMISSIONS.INACTIVE_STORE_LIST,
     ],
     order: 4,
     children: [
@@ -103,20 +100,6 @@ export const ADMIN_MENU: AdminMenuItem[] = [
         type: "item",
         path: "/user/retailer",
         requiredPermissions: [PERMISSIONS.RETAILER_LIST],
-      },
-      {
-        id: "user-restaurant",
-        title: "Restaurant",
-        type: "item",
-        path: "/user/restaurant",
-        requiredPermissions: [PERMISSIONS.RESTAURANT_LIST],
-      },
-      {
-        id: "user-inactive",
-        title: "Inactive Store",
-        type: "item",
-        path: "/user/inactive-store",
-        requiredPermissions: [PERMISSIONS.INACTIVE_STORE_LIST],
       },
     ],
   },
@@ -144,56 +127,6 @@ export const ADMIN_MENU: AdminMenuItem[] = [
   },
 
   {
-    id: "lbl-report",
-    title: "Reports & Analytics",
-    type: "label",
-    order: 6.5,
-  },
-  {
-    id: "report",
-    title: "Report",
-    type: "group",
-    icon: FileText,
-    requiredPermissions: [
-      PERMISSIONS.PAYINOUT_REPORT_LIST,
-      PERMISSIONS.EMPLOYEE_REPORT_LIST,
-      PERMISSIONS.INVOICE_REPORT_LIST,
-      PERMISSIONS.WITHDRAW_REPORT_LIST,
-    ],
-    order: 7,
-    children: [
-      {
-        id: "report-payinout",
-        title: "Pay in/out Report",
-        type: "item",
-        path: "/report/payinout",
-        requiredPermissions: [PERMISSIONS.PAYINOUT_REPORT_LIST],
-      },
-      {
-        id: "employee-report",
-        title: "Employee Report",
-        type: "item",
-        path: "/report/employee-report",
-        requiredPermissions: [PERMISSIONS.EMPLOYEE_REPORT_LIST],
-      },
-      {
-        id: "invoice-report",
-        title: "Invoice Report",
-        type: "item",
-        path: "/report/invoice-report",
-        requiredPermissions: [PERMISSIONS.INVOICE_REPORT_LIST],
-      },
-      {
-        id: "withdraw-report",
-        title: "Withdraw Report",
-        type: "item",
-        path: "/report/withdraw-report",
-        requiredPermissions: [PERMISSIONS.WITHDRAW_REPORT_LIST],
-      },
-    ],
-  },
-
-  {
     id: "lbl-settings",
     title: "System & Settings",
     type: "label",
@@ -213,17 +146,17 @@ export const ADMIN_MENU: AdminMenuItem[] = [
     order: 10,
     children: [
       {
-        id: "setting-contacted-by-web",
-        title: "Contacted By Web",
+        id: "setting-contact-messages",
+        title: "Contact Messages",
         type: "item",
-        path: "/setting/contacted-by-web",
+        path: "/setting/contact-messages",
         requiredPermissions: [PERMISSIONS.CONTACT_REQUEST_LIST],
       },
       {
-        id: "setting-web-subscribe",
-        title: "Web Subscribe",
+        id: "setting-newsletter",
+        title: "Newsletter",
         type: "item",
-        path: "/setting/web-subscribe",
+        path: "/setting/newsletter",
         requiredPermissions: [PERMISSIONS.WEB_SUBSCRIBER_LIST],
       },
       {
@@ -252,13 +185,6 @@ export const ADMIN_MENU: AdminMenuItem[] = [
         title: "Commission Collection",
         type: "item",
         path: "/setting/commission/collection",
-        requiredPermissions: [PERMISSIONS.ADMIN_SETTINGS_VIEW],
-      },
-      {
-        id: "admin-settings",
-        title: "Admin Settings",
-        type: "item",
-        path: "/setting/admin-settings",
         requiredPermissions: [PERMISSIONS.ADMIN_SETTINGS_VIEW],
       },
     ],

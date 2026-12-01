@@ -1,132 +1,73 @@
-import { LucideIcon } from "lucide-react";
+// ─── Profile Module Types ─────────────────────────────────────────────────────
+// The signed-in admin's own account: `/admin/employees/me` and friends.
 
-export type SettingsTab =
-  | "profile"
-  | "general"
-  | "notifications"
-  | "security"
-  | "appearance"
-  | "sessions"
-  | "data";
+export type ProfileTab = "profile" | "password" | "two-factor" | "history";
 
-export interface TabMeta {
-  id: SettingsTab;
-  label: string;
-  icon: LucideIcon;
-  desc: string;
-}
-
-export interface ProfileInfo {
-  name: string;
-  username: string;
-  email: string;
-  phone: string;
-  role: string;
-  roleLevel: "super_admin" | "admin" | "manager" | "viewer";
-  department: string;
-  location: string;
-  timezone: string;
-  bio: string;
-  joinedAt: string;
-  lastLogin: string;
-  website: string;
-  verified: boolean;
-  twoFactorEnabled: boolean;
-}
-
-export interface LinkedAccount {
-  id: string;
+/** `GET /admin/employees/me` — the role comes back populated. */
+export interface MyProfile {
+  _id: string;
   name: string;
   email: string;
-  role: string;
-  roleLevel: "super_admin" | "admin" | "manager" | "viewer";
-  avatar: string | null;
-  initials: string;
-  isActive: boolean;
-  lastSeen: string;
-  department: string;
-  color: string; // tailwind bg color for avatar
+  phone?: string;
+  profileImage?: { url: string; publicId: string };
+  roleId?: { _id: string; name?: string; isSystem?: boolean } | null;
+  status: "active" | "inactive";
+  isSystem?: boolean;
+  lastLoginAt?: string | null;
+  twoFactor?: { enabled: boolean; enabledAt?: string | null };
+  createdAt: string;
+  updatedAt: string;
 }
 
-export interface ProfileStat {
-  label: string;
-  value: string;
-  change: string;
-  positive: boolean;
-  iconName: string;
-  color: string;
-  bg: string;
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
 }
 
-export interface ActivityItem {
-  id: number;
-  action: string;
-  target: string;
-  time: string;
-  iconName: string;
-  color: string;
-  bg: string;
+export interface TwoFactorStatus {
+  enabled: boolean;
+  enabledAt: string | null;
+  recoveryCodesRemaining: number;
+  /** Present only straight after enable / regenerate — shown once. */
+  recoveryCodes?: string[];
 }
 
-export interface SessionItem {
-  id: string;
-  device: string;
-  browser: string;
-  ip: string;
-  location: string;
-  current: boolean;
-  lastActive: string;
-  deviceType: "desktop" | "mobile" | "tablet";
+export interface TwoFactorSetup {
+  /** Base32 — for typing in when the QR code cannot be scanned. */
+  secret: string;
+  otpauthUrl: string;
+  /** PNG data URL. */
+  qrCode: string;
 }
+
+export type LoginHistoryStatus = "success" | "failed";
+export type LoginHistoryMethod = "password" | "two_factor" | "recovery_code";
 
 export interface LoginHistoryItem {
-  ip: string;
-  location: string;
-  device: string;
-  time: string;
-  status: "success" | "failed";
+  _id: string;
+  status: LoginHistoryStatus;
+  method: LoginHistoryMethod;
+  failureReason?: string | null;
+  ip?: string | null;
+  /** The raw user-agent string. */
+  browser?: string | null;
+  device?: string | null;
+  createdAt: string;
 }
 
-export interface GeneralFormData {
-  name: string;
-  username: string;
-  email: string;
-  phone: string;
-  bio: string;
-  website: string;
-  location: string;
-  department: string;
-  language: string;
-  timezone: string;
+export interface LoginHistoryQuery {
+  page?: number;
+  limit?: number;
+  status?: LoginHistoryStatus | "all";
 }
 
-export interface NotifPrefs {
-  email_orders: boolean;
-  email_security: boolean;
-  email_updates: boolean;
-  email_promotions: boolean;
-  push_orders: boolean;
-  push_security: boolean;
-  push_messages: boolean;
-  push_updates: boolean;
-  sms_security: boolean;
-  sms_orders: boolean;
-  digest_daily: boolean;
-  digest_weekly: boolean;
-}
-
-export interface SecurityPrefs {
-  twoFactor: boolean;
-  loginAlerts: boolean;
-  trustedDevices: boolean;
-  sessionTimeout: boolean;
-  activityLog: boolean;
-}
-
-export interface AppearancePrefs {
-  theme: string;
-  density: string;
-  language: string;
-  sidebarCollapsed: boolean;
-  animations: boolean;
+export interface LoginHistoryResult {
+  rows: LoginHistoryItem[];
+  summary: {
+    failedLast30Days: number;
+    lastSuccessAt: string | null;
+    lastSuccessIp: string | null;
+  };
+  meta: { page: number; limit: number; total: number; totalPage: number };
 }

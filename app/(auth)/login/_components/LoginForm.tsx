@@ -10,6 +10,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button/Button";
 import { EyeIcon, EyeOffIcon } from "@/components/icons/Icons";
 import { getPasswordError } from "@/lib/validation/password";
+import {
+  readTwoFactorTicket,
+  savePendingTwoFactor,
+} from "@/lib/auth/twoFactor";
 import type { LoginFormErrors, LoginFormValues } from "../_types";
 
 const INITIAL_VALUES: LoginFormValues = {
@@ -64,6 +68,19 @@ export default function LoginForm() {
       email: values.email,
       password: values.password,
     });
+
+    // Password right, but the account has 2FA on — on to the code step.
+    const twoFactorToken = readTwoFactorTicket(result?.error);
+    if (twoFactorToken) {
+      savePendingTwoFactor({
+        token: twoFactorToken,
+        email: values.email,
+        callbackUrl,
+        issuedAt: Date.now(),
+      });
+      router.push("/verify-2fa");
+      return;
+    }
 
     if (!result || result.error) {
       setIsLoading(false);

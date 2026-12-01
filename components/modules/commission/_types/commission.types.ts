@@ -12,9 +12,14 @@ export interface CommissionSummary {
   waived: number;
   /** Owed in the month, or being collected. */
   due: number;
+  /** Owed in the month and not already being collected — what can be taken now. */
+  owed: number;
+  /** Being collected right now (a bank debit in flight), whatever the month. */
   inProgress: number;
-  /** Owed overall, whatever the month. */
+  /** Owed overall, whatever the month — being collected included. */
   outstanding: number;
+  /** Owed overall and not being collected — what "everything owed" takes. */
+  owedOverall: number;
   /** Card / ACH fees retailers paid on top — they went to retwho too. */
   processingFees: number;
 }
@@ -30,18 +35,35 @@ export interface CommissionRequest {
   createdAt: string;
 }
 
+/** The wholesaler as the commission screens show it. */
+export interface CommissionShop {
+  _id?: string;
+  companyName: string;
+  dbaName?: string;
+  email?: string;
+  phoneNumber?: string;
+  status?: "active" | "inactive" | "blocked";
+  /** A closed shop still listed because it owes, or had commission. */
+  isDeleted?: boolean;
+}
+
 export interface StatementRow extends CommissionSummary {
   wholesalerShopId: string;
-  wholesaler: { companyName: string; dbaName?: string };
+  wholesaler: CommissionShop;
   openRequest: Pick<
     CommissionRequest,
     "_id" | "amount" | "period" | "createdAt"
   > | null;
 }
 
+/** Which wholesalers the statements list shows. */
+export type StatementShow = "all" | "activity" | "owing";
+
 export interface StatementResult {
   rows: StatementRow[];
-  totals: (CommissionSummary & { wholesalers: number }) | null;
+  totals:
+    | (CommissionSummary & { wholesalers: number; owingWholesalers: number })
+    | null;
   meta: { page: number; limit: number; total: number; totalPage: number };
 }
 
@@ -57,7 +79,11 @@ export interface CommissionFeeRow {
   _id: string;
   orderId: string;
   orderNumber: string;
-  retailerShopId?: { _id: string; companyName?: string } | null;
+  retailerShopId?: {
+    _id: string;
+    companyName?: string;
+    dbaName?: string;
+  } | null;
   rate: { percentage: number; flat: number; cap: number | null };
   basisAmount: number;
   feeAmount: number;
@@ -89,13 +115,7 @@ export interface CommissionCollection {
 }
 
 export interface WholesalerCommission {
-  wholesaler: {
-    _id: string;
-    companyName: string;
-    dbaName?: string;
-    email?: string;
-    phoneNumber?: string;
-  };
+  wholesaler: CommissionShop & { _id: string };
   month: string | null;
   summary: CommissionSummary;
   overall: CommissionSummary;
