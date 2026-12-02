@@ -19,11 +19,14 @@ interface Explained {
 export const explainSetAside = (reason: string): Explained => {
   const text = reason.toLowerCase();
 
-  if (text.includes("same upc is listed again")) {
+  if (
+    text.includes("same upc is listed again") ||
+    text.includes("same upc and modifier")
+  ) {
     return {
-      title: "Same barcode listed twice at the POS",
-      why: "The POS has this barcode on more than one item (they differ only by the modifier). Retwho keeps one product per barcode, so only the first one came in.",
-      fix: "Nothing is lost. To bring both in, give them different barcodes at the POS.",
+      title: "Same barcode and modifier listed twice at the POS",
+      why: "The POS lists this exact barcode with this exact modifier more than once. Retwho keeps one product for each barcode and modifier, so only the first one came in. (The same barcode with a different modifier is a different product and does come in.)",
+      fix: "Nothing is lost. If they are really different items, give them different modifiers at the POS.",
       who: "POS",
     };
   }

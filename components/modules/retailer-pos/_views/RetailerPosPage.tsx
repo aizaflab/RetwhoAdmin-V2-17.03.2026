@@ -41,6 +41,7 @@ import {
   useGetStoreQuery,
 } from "@/featured/store/storeApiSlice";
 
+import PosButtonsHelp from "../_components/PosButtonsHelp";
 import PosSyncSteps from "../_components/PosSyncSteps";
 import PosWritePolicy from "../_components/PosWritePolicy";
 import ReportWindowPicker from "../_components/ReportWindowPicker";
@@ -293,6 +294,7 @@ function RetailerPos({ shopId }: { shopId: string }) {
                   Connect a different POS
                 </Button>
               )}
+              {data.mode === "own" && <PosButtonsHelp />}
             </div>
           </div>
 
