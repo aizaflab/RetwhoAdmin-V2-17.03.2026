@@ -8,6 +8,7 @@ import {
   Edit2,
   Eye,
   MoreVertical,
+  Plug,
   Store as StoreIcon,
   Trash2,
 } from "lucide-react";
@@ -52,6 +53,8 @@ interface StoreListTableProps {
   onLimitChange: (limit: number) => void;
   onView: (store: Store) => void;
   onEdit: (store: Store) => void;
+  /** Opens this store's POS Connect (shown for retailers only). */
+  onPos?: (store: Store) => void;
   /** Opens the suspend / re-activate dialog. */
   onToggleSuspend: (store: Store) => void;
   onDelete: (store: Store) => Promise<void> | void;
@@ -75,6 +78,7 @@ export default function StoreListTable({
   onLimitChange,
   onView,
   onEdit,
+  onPos,
   onToggleSuspend,
   onDelete,
   deleting,
@@ -217,6 +221,20 @@ export default function StoreListTable({
                 <Eye className="size-3.5" />
               </button>
             </SimpleTooltip>
+
+            {onPos && (
+              <SimpleTooltip content="POS Connect" position="top">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onPos(store);
+                  }}
+                  className={`${ACTION_BUTTON} hover:border-primary/50 hover:text-primary`}
+                >
+                  <Plug className="size-3.5" />
+                </button>
+              </SimpleTooltip>
+            )}
 
             <SimpleTooltip content="Edit Details" position="top">
               <button
