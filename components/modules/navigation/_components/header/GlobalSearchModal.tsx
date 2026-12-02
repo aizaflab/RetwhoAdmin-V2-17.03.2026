@@ -29,10 +29,10 @@ const SHORTCUTS = [
     accentBg: "bg-indigo-500/10 ring-indigo-500/20",
   },
   {
-    href: "/settings",
+    href: "/profile",
     icon: Settings,
-    title: "Dashboard Settings",
-    desc: "System configurations and preferences",
+    title: "My Profile",
+    desc: "Your profile, password and 2FA",
     accent: "text-sky-500",
     accentHover: "group-hover:text-sky-500",
     accentBg: "bg-sky-500/10 ring-sky-500/20",

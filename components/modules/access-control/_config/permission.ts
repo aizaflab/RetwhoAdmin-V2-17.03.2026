@@ -16,8 +16,6 @@ export const PERMISSIONS = {
   USER_REQUEST_CREATE: "users.user_request.create",
   WHOLESALER_LIST: "users.wholesaler.list",
   RETAILER_LIST: "users.retailer.list",
-  RESTAURANT_LIST: "users.restaurant.list",
-  INACTIVE_STORE_LIST: "users.inactive_store.list",
   CONSUMER_LIST: "users.consumer.list",
   LOGIN_HISTORY_LIST: "users.login_history.list",
   INACTIVE_ACCOUNT_LIST: "users.inactive_account.list",
@@ -33,18 +31,11 @@ export const PERMISSIONS = {
   ORDER_LIST: "orders.order.list",
   ORDER_UPDATE: "orders.order.update",
 
-  REPORT_LIST: "reports.report.list",
-  ETIMESHEET_LIST: "reports.e_timesheet.list",
-  EMPLOYEE_REPORT_LIST: "reports.employee_report.list",
-
   STOCK_LIST: "stock.stock.list",
   STOCK_UPDATE: "stock.stock.update",
 
   WHOLESALER_DUE_LIST: "accounts.wholesaler_due.list",
   RETAILER_DUE_LIST: "accounts.retailer_due.list",
-  INVOICE_REPORT_LIST: "accounts.invoice_report.list",
-  PAYINOUT_REPORT_LIST: "accounts.payinout_report.list",
-  EPAY_REPORT_LIST: "accounts.epay_report.list",
   WITHDRAW_REPORT_LIST: "accounts.withdraw_report.list",
   BILLING_VIEW: "accounts.billing.view",
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { LogOut, User, Settings, Loader2 } from "lucide-react";
+import { LogOut, User, ShieldCheck, Loader2 } from "lucide-react";
 import Link from "next/link";
 
 import { useLogout } from "@/hooks/useLogout";
@@ -113,18 +113,20 @@ export function ProfileDropdown() {
 
         <div className="p-1.5 space-y-0.5">
           <Link
-            href="/settings"
+            href="/profile"
+            onClick={() => setIsProfileOpen(false)}
             className="flex items-center gap-3 px-3 py-2 text-sm rounded-md transition-colors text-foreground hover:bg-accent hover:text-accent-foreground"
           >
             <User className="h-4 w-4 text-muted-foreground" />
             My Profile
           </Link>
           <Link
-            href="/settings"
+            href="/profile?tab=two-factor"
+            onClick={() => setIsProfileOpen(false)}
             className="flex items-center gap-3 px-3 py-2 text-sm rounded-md transition-colors text-foreground hover:bg-accent hover:text-accent-foreground"
           >
-            <Settings className="h-4 w-4 text-muted-foreground" />
-            Account Settings
+            <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+            Security
           </Link>
         </div>
 

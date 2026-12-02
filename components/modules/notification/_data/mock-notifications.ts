@@ -13,7 +13,7 @@ export const MOCK_NOTIFICATIONS: Notification[] = [
     timestamp: new Date(Date.now() - 2 * 60 * 1000),
     read: false,
     pinned: true,
-    actionUrl: "/settings#security",
+    actionUrl: "/profile?tab=two-factor",
     actionLabel: "Secure Account",
     iconColor: "text-red-500 dark:text-red-400",
     bgColor: "bg-red-500/10 dark:bg-red-500/20",

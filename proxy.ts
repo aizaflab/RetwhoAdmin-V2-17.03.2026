@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 
-const AUTH_ROUTES = ["/login", "/forgot-password", "/reset-password"];
+const AUTH_ROUTES = [
+  "/login",
+  "/verify-2fa",
+  "/forgot-password",
+  "/reset-password",
+];
 
 export default async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

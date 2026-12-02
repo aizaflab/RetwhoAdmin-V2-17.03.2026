@@ -5,6 +5,7 @@ import {
   readRefreshCookie,
   refreshCookieHeader,
 } from "@/lib/auth/refreshCookie";
+import { TWO_FACTOR_REQUIRED_PREFIX } from "@/lib/auth/twoFactor";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
 
@@ -152,22 +153,51 @@ export const authOptions = {
       credentials: {
         email: { label: "Email", type: "text" },
         password: { label: "Password", type: "password" },
+        // Step two of a 2FA sign-in: the ticket step one handed back, plus
+        // the authenticator (or recovery) code.
+        twoFactorToken: { label: "Two-factor ticket", type: "text" },
+        code: { label: "Code", type: "text" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
+        const isTwoFactorStep = Boolean(
+          credentials?.twoFactorToken && credentials?.code,
+        );
+
+        if (
+          !isTwoFactorStep &&
+          (!credentials?.email || !credentials?.password)
+        ) {
           throw new Error("Email and password are required");
         }
 
-        const res = await fetch(`${BACKEND_URL}/admin/employees/auth/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: credentials.email,
-            password: credentials.password,
-          }),
-        });
+        const res = isTwoFactorStep
+          ? await fetch(`${BACKEND_URL}/admin/employees/auth/login/2fa`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                twoFactorToken: credentials.twoFactorToken,
+                code: credentials.code,
+              }),
+            })
+          : await fetch(`${BACKEND_URL}/admin/employees/auth/login`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                email: credentials.email,
+                password: credentials.password,
+              }),
+            });
 
-        const body = unwrap(await res.json());
+        const body = unwrap(await res.json().catch(() => ({})));
+
+        // Password was right, but the account has 2FA on: no session yet.
+        // next-auth can only hand a string back to signIn(), so the ticket
+        // rides in the error with a prefix the login form recognises.
+        if (res.ok && body.twoFactorRequired && body.twoFactorToken) {
+          throw new Error(
+            `${TWO_FACTOR_REQUIRED_PREFIX}${body.twoFactorToken}`,
+          );
+        }
 
         if (!res.ok || !body.accessToken) {
           // The message is forwarded to the client through signIn().error.
@@ -177,9 +207,9 @@ export const authOptions = {
         const user = body.user ?? {};
 
         return {
-          id: user.id ?? user._id ?? credentials.email,
+          id: user.id ?? user._id ?? credentials.email ?? "admin",
           name: user.name ?? null,
-          email: user.email ?? credentials.email,
+          email: user.email ?? credentials.email ?? null,
           role: user.role ?? null,
           image: user.profileImage?.url ?? null,
           accessToken: body.accessToken,
