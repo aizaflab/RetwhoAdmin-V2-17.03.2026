@@ -101,6 +101,13 @@ export const ADMIN_MENU: AdminMenuItem[] = [
         path: "/user/retailer",
         requiredPermissions: [PERMISSIONS.RETAILER_LIST],
       },
+      {
+        id: "user-retailer-pos",
+        title: "Retailer POS",
+        type: "item",
+        path: "/user/retailer-pos",
+        requiredPermissions: [PERMISSIONS.RETAILER_LIST],
+      },
     ],
   },
 

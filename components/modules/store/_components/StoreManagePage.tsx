@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Store as StoreIcon } from "lucide-react";
 import {
@@ -51,6 +52,7 @@ export default function StoreManagePage({
   businessType: StoreType;
 }) {
   const user = useCurrentAccess();
+  const router = useRouter();
   const labels = STORE_TYPE_LABELS[businessType];
 
   const [search, setSearch] = useState("");
@@ -175,6 +177,11 @@ export default function StoreManagePage({
             onLimitChange={resetPage(setLimit)}
             onView={(store) => setViewId(store._id)}
             onEdit={setEditing}
+            onPos={
+              businessType === "retailer"
+                ? (store) => router.push(`/user/retailer-pos?shop=${store._id}`)
+                : undefined
+            }
             onToggleSuspend={setToggling}
             onDelete={handleDelete}
             deleting={deleting}
