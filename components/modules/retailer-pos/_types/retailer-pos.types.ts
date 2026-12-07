@@ -18,10 +18,16 @@ export interface PosConnection {
   catalogRunId?: string | null;
 }
 
-/** How much report history to read: the last `days` days, or `periods` shifts. */
+export type ReportKind = "shift" | "day";
+
+/**
+ * How much report history to read: the last `days` days (up to 120), of the
+ * `kinds` chosen: Shifts, Days, or both. `periods` is what older connects chose.
+ */
 export interface ReportWindow {
   days?: number;
   periods?: number;
+  kinds?: ReportKind[];
 }
 
 /** `GET .../reports`: the read of the reports. */
