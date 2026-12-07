@@ -101,7 +101,10 @@ function RetailerPos({ shopId }: { shopId: string }) {
   const [licenseKey, setLicenseKey] = useState("");
   const [name, setName] = useState("");
   const [shown, setShown] = useState(false);
-  const [reportWindow, setReportWindow] = useState<ReportWindow>({ days: 7 });
+  const [reportWindow, setReportWindow] = useState<ReportWindow>({
+    days: 7,
+    kinds: ["shift", "day"],
+  });
   const [error, setError] = useState<string | null>(null);
   // Disconnecting asks twice, in the page itself
   const [sure, setSure] = useState(false);
