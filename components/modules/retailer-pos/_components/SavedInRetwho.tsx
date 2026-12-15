@@ -79,7 +79,7 @@ export default function SavedInRetwho({ stored }: { stored?: StoredPos }) {
           </span>
           <div>
             <h2 className="text-sm font-semibold text-foreground">
-              Saved in Retwho
+              Reports already saved
             </h2>
             <p className="mt-0.5 max-w-xl text-xs text-muted-foreground">
               The reports already read from the POS and kept here. A finished

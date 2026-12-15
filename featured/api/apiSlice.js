@@ -88,6 +88,7 @@ export const apiSlice = createApi({
     "retailerPosReports",
     "retailerPosStored",
     "retailerPosWritePolicy",
+    "retailerPosSyncDesk",
     "seller-products",
     "dashboard",
   ],

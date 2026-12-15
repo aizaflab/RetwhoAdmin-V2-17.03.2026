@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Circle, Loader2 } from "lucide-react";
+import { AlertTriangle, Check, Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import {
@@ -24,8 +24,28 @@ const TEXT: Record<StepState, string> = {
   waiting: "Waiting",
 };
 
+/** What the admin should look at next, in plain words. */
+function nextHint(stages: Stage[]): string {
+  const failed = stages.find((stage) => stage.state === "failed");
+
+  if (failed) return `${failed.label} did not finish. Use "Try again" below.`;
+
+  const running = stages.find((stage) => stage.state === "running");
+
+  if (running)
+    return `${running.label} is coming in now. You can leave this page open.`;
+
+  const waiting = stages.find((stage) => stage.state === "waiting");
+
+  if (!waiting) return "Everything is in. Nothing more to do here.";
+
+  return waiting.label === "Connect POS"
+    ? "Next: connect the POS above."
+    : `Next: ${waiting.label.toLowerCase()} will come in.`;
+}
+
 /**
- * The whole setup in one line, so anyone can see where this retailer stands:
+ * The whole setup in one row, so anyone can see where this retailer stands:
  * connect the POS, then departments, products and reports come in one after the
  * other. Each stage is Done, In progress, Waiting or Needs a retry.
  */
@@ -70,51 +90,81 @@ export default function SetupJourney({
     text: stage.text || TEXT[stage.state as StepState],
   }));
 
+  const doneCount = stages.filter((stage) => stage.state === "done").length;
+
   return (
-    <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {stages.map((stage, index) => (
-        <li
-          key={stage.label}
-          className={cn(
-            "flex items-center gap-3 rounded-xl border p-3",
-            stage.state === "done" && "border-success/30 bg-success/5",
-            stage.state === "running" && "border-primary/30 bg-primary/5",
-            stage.state === "failed" &&
-              "border-destructive/30 bg-destructive/5",
-            stage.state === "waiting" && "border-border bg-card",
-          )}
-        >
-          <span
-            className={cn(
-              "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-              stage.state === "done" && "bg-success/15 text-success",
-              stage.state === "running" && "bg-primary/15 text-primary",
-              stage.state === "failed" && "bg-destructive/15 text-destructive",
-              stage.state === "waiting" && "bg-muted text-muted-foreground",
+    <section
+      aria-label="Setup progress"
+      className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-foreground">
+          Setup progress
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          <span className="font-semibold text-foreground">{doneCount}</span> of{" "}
+          {stages.length} steps done
+        </p>
+      </div>
+
+      <ol className="mt-4 grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-4">
+        {stages.map((stage, index) => (
+          <li key={stage.label} className="relative flex flex-col items-center">
+            {/* The line that joins this step to the next one */}
+            {index < stages.length - 1 && (
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute top-4 left-1/2 hidden h-0.5 w-full sm:block",
+                  stage.state === "done" ? "bg-success/40" : "bg-border",
+                )}
+              />
             )}
-          >
-            {stage.state === "done" ? (
-              <CheckCircle2 className="size-4" />
-            ) : stage.state === "running" ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : stage.state === "failed" ? (
-              <AlertTriangle className="size-4" />
-            ) : index === 0 ? (
-              <Circle className="size-4" />
-            ) : (
-              index + 1
-            )}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-foreground">
-              {index + 1}. {stage.label}
+
+            <span
+              className={cn(
+                "relative z-10 flex size-8 items-center justify-center rounded-full border-2 bg-card text-xs font-semibold",
+                stage.state === "done" &&
+                  "border-success bg-success text-white",
+                stage.state === "running" && "border-primary text-primary",
+                stage.state === "failed" &&
+                  "border-destructive text-destructive",
+                stage.state === "waiting" &&
+                  "border-border text-muted-foreground",
+              )}
+            >
+              {stage.state === "done" ? (
+                <Check className="size-4" strokeWidth={3} />
+              ) : stage.state === "running" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : stage.state === "failed" ? (
+                <AlertTriangle className="size-4" />
+              ) : (
+                index + 1
+              )}
+            </span>
+
+            <p className="mt-2 text-center text-sm font-semibold text-foreground">
+              {stage.label}
             </p>
-            <p className="truncate text-xs text-muted-foreground">
+            <p
+              className={cn(
+                "text-center text-xs",
+                stage.state === "done" && "text-success",
+                stage.state === "running" && "text-primary",
+                stage.state === "failed" && "text-destructive",
+                stage.state === "waiting" && "text-muted-foreground",
+              )}
+            >
               {stage.text}
             </p>
-          </div>
-        </li>
-      ))}
-    </ol>
+          </li>
+        ))}
+      </ol>
+
+      <p className="mt-4 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+        {nextHint(stages)}
+      </p>
+    </section>
   );
 }
