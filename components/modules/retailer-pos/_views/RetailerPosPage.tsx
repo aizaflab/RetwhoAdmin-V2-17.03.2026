@@ -1,19 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
 import {
   AlertTriangle,
+  ArrowDownToLine,
   ArrowLeft,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Link2,
+  Database,
+  Info,
   MapPin,
-  Plug,
+  RotateCcw,
+  ShieldCheck,
   Store,
+  type LucideIcon,
 } from "lucide-react";
 
 import {
@@ -22,15 +21,9 @@ import {
 } from "@/components/modules/access-control";
 import { PERMISSIONS } from "@/components/modules/access-control/_config/permission";
 import { Button } from "@/components/ui/button/Button";
-import { Input } from "@/components/ui/input/Input";
 import { SearchSelect } from "@/components/ui/select/SearchSelect";
 import { Skeleton } from "@/components/ui/skeleton/Skeleton";
-import { getApiErrorMessage } from "@/lib/apiError";
-import { cn } from "@/lib/utils";
 import {
-  useCheckRetailerPosMutation,
-  useConnectRetailerPosMutation,
-  useDisconnectRetailerPosMutation,
   useGetRetailerPosQuery,
   useGetRetailerPosReportsQuery,
   useGetRetailerPosRunsQuery,
@@ -41,41 +34,55 @@ import {
   useGetStoreQuery,
 } from "@/featured/store/storeApiSlice";
 
-import PosButtonsHelp from "../_components/PosButtonsHelp";
+import PosConnectionCard from "../_components/PosConnectionCard";
 import PosSyncSteps from "../_components/PosSyncSteps";
 import PosWritePolicy from "../_components/PosWritePolicy";
-import ReportWindowPicker from "../_components/ReportWindowPicker";
 import RetailerPosOverview from "../_components/RetailerPosOverview";
+import PushProgress from "../_components/PushProgress";
+import RetakeDay from "../_components/RetakeDay";
 import SavedInRetwho from "../_components/SavedInRetwho";
+import SectionHeader from "../_components/SectionHeader";
 import SetAsideRecords from "../_components/SetAsideRecords";
 import SetupJourney from "../_components/SetupJourney";
-import type { PosConnection, ReportWindow } from "../_types/retailer-pos.types";
+import SyncDeskStore from "../_components/SyncDeskStore";
 
-const MODE: Record<
-  PosConnection["mode"],
-  { title: string; text: string; badge: string }
-> = {
-  own: {
-    title: "Connected to its own POS",
-    text: "Reports, departments and products are read from this store's POS.",
-    badge: "bg-success/10 text-success",
-  },
-  default: {
-    title: "Using the shared default POS",
-    text: "This store has no POS of its own yet. It is reading the server's default POS panel. Connect its own POS below.",
-    badge: "bg-warning/10 text-warning",
-  },
-  none: {
-    title: "No POS connected",
-    text: "Nothing is connected, so there is nothing to read. Connect the POS below.",
-    badge: "bg-muted text-muted-foreground",
-  },
-};
+/** The parts of a store's POS page, in the order they are shown. */
+const SECTIONS: { id: string; label: string; icon: LucideIcon }[] = [
+  { id: "pos-incoming", label: "Coming in", icon: ArrowDownToLine },
+  { id: "pos-saved", label: "Saved in Retwho", icon: Database },
+  { id: "pos-rules", label: "Changes & safety", icon: ShieldCheck },
+  { id: "pos-fix", label: "Fix a day", icon: RotateCcw },
+];
 
-const when = (value?: string | null) =>
-  value ? new Date(value).toLocaleString() : "never";
+/** Quick links under the progress row: tap one to jump to that part. */
+function SectionNav() {
+  const jump = (id: string) =>
+    document
+      .getElementById(id)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-/** Everything for one retailer: where it stands, how to connect, what came in. */
+  return (
+    <nav aria-label="Parts of this page" className="flex flex-wrap gap-2">
+      {SECTIONS.map(({ id, label, icon: Icon }) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => jump(id)}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+        >
+          <Icon className="size-3.5" />
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * Everything for one retailer, top to bottom: is the POS connected (with the
+ * Connect button right there), how far the setup is, then what comes in, what is
+ * saved, how changes move, and the one repair tool.
+ */
 function RetailerPos({ shopId }: { shopId: string }) {
   const { data, isLoading, isError, refetch } = useGetRetailerPosQuery(shopId);
   const { data: report } = useGetRetailerPosReportsQuery(shopId);
@@ -85,92 +92,31 @@ function RetailerPos({ shopId }: { shopId: string }) {
   const { data: stored, refetch: refetchStored } = useGetRetailerPosStoredQuery(
     shopId,
     {
+      // Also while the connector has work under way: its progress is shown
       pollingInterval: report?.status === "running" ? 3000 : 0,
     },
   );
+  const pushRunning = stored?.push?.openSession?.status === "running";
+
+  // While the connector has work under way, its progress is looked at again
+  useEffect(() => {
+    if (!pushRunning) return;
+
+    const timer = setInterval(() => void refetchStored(), 3000);
+
+    return () => clearInterval(timer);
+  }, [pushRunning, refetchStored]);
 
   useEffect(() => {
     if (report?.status === "done") refetchStored();
   }, [report?.status, report?.finishedAt, refetchStored]);
-  const [connectPos, { isLoading: connecting }] =
-    useConnectRetailerPosMutation();
-  const [checkPos, { isLoading: checking }] = useCheckRetailerPosMutation();
-  const [disconnectPos, { isLoading: disconnecting }] =
-    useDisconnectRetailerPosMutation();
-
-  const [licenseKey, setLicenseKey] = useState("");
-  const [name, setName] = useState("");
-  const [shown, setShown] = useState(false);
-  const [reportWindow, setReportWindow] = useState<ReportWindow>({
-    days: 7,
-    kinds: ["shift", "day"],
-  });
-  const [error, setError] = useState<string | null>(null);
-  // Disconnecting asks twice, in the page itself
-  const [sure, setSure] = useState(false);
-  // A store that already has its POS keeps the form out of the way
-  const [formOpen, setFormOpen] = useState<boolean | null>(null);
-
-  const busy = connecting || checking || disconnecting;
-
-  const handleConnect = async () => {
-    setError(null);
-
-    if (licenseKey.trim().length < 8) {
-      setError("Enter the license key of the POS panel.");
-      return;
-    }
-
-    try {
-      await connectPos({
-        shopId,
-        licenseKey: licenseKey.trim(),
-        name: name.trim() || undefined,
-        reportWindow,
-      }).unwrap();
-      // The key is not kept on this screen once it has been handed over
-      setLicenseKey("");
-      setShown(false);
-      setFormOpen(false);
-      toast.success(
-        "POS connected. Departments, then products, then reports are being read in.",
-      );
-    } catch (failure) {
-      setError(getApiErrorMessage(failure, "Could not connect the POS."));
-    }
-  };
-
-  const handleCheck = async () => {
-    try {
-      await checkPos(shopId).unwrap();
-      toast.success("The POS answered. The connection works.");
-    } catch (failure) {
-      toast.error(getApiErrorMessage(failure, "Could not check the POS."));
-    }
-  };
-
-  const handleDisconnect = async () => {
-    if (!sure) {
-      setSure(true);
-      return;
-    }
-
-    setSure(false);
-
-    try {
-      await disconnectPos(shopId).unwrap();
-      setFormOpen(true);
-      toast.success("POS disconnected.");
-    } catch (failure) {
-      toast.error(getApiErrorMessage(failure, "Could not disconnect."));
-    }
-  };
 
   if (isLoading) {
     return (
       <div aria-busy="true" className="space-y-4">
-        <Skeleton className="h-16 w-full rounded-xl" />
-        <Skeleton className="h-64 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-2xl" />
+        <Skeleton className="h-36 w-full rounded-2xl" />
+        <Skeleton className="h-64 w-full rounded-2xl" />
       </div>
     );
   }
@@ -189,227 +135,74 @@ function RetailerPos({ shopId }: { shopId: string }) {
     );
   }
 
-  const mode = MODE[data.mode];
   const connected = data.mode === "own" && data.connected;
-  const showForm = formOpen ?? !connected;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      {/* 1. The connection, with the Connect button at the top */}
+      <PosConnectionCard shopId={shopId} data={data} />
+
+      {/* 2. How far the setup is */}
       <SetupJourney shopId={shopId} connection={data} />
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        {/* Left: what comes in, and what is saved */}
-        <div className="space-y-4 xl:col-span-2">
-          <PosSyncSteps shopId={shopId} />
+      <SectionNav />
 
-          <SavedInRetwho stored={stored} />
+      {!connected && (
+        <p className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+          <Info className="mt-0.5 size-4 shrink-0" />
+          Connect the POS first. The parts below fill in as soon as data starts
+          coming from it.
+        </p>
+      )}
 
-          <SetAsideRecords run={runs?.[0]} />
-        </div>
+      {/* 3. What is coming in from the POS */}
+      <section className="space-y-4 pt-3">
+        <SectionHeader
+          id="pos-incoming"
+          icon={ArrowDownToLine}
+          title="Data coming in"
+          text="Departments, then products, then the reports are read from the POS. You can start a read again here. The POS is only read, never changed."
+        />
+        <PosSyncSteps shopId={shopId} />
+        <PushProgress push={stored?.push} />
+      </section>
 
-        {/* Right: the connection */}
-        <div className="space-y-4">
+      {/* 4. What Retwho has saved */}
+      <section className="space-y-4 pt-3">
+        <SectionHeader
+          id="pos-saved"
+          icon={Database}
+          title="What is saved in Retwho"
+          text="The days, sales and figures Retwho now holds for this store. Records that could not be saved are set aside and listed here."
+        />
+        <SavedInRetwho stored={stored} />
+        <SetAsideRecords run={runs?.[0]} />
+      </section>
+
+      {/* 5. How changes move, and the POS protection */}
+      <section className="space-y-4 pt-3">
+        <SectionHeader
+          id="pos-rules"
+          icon={ShieldCheck}
+          title="Changes & safety"
+          text="Choose how a change made at the POS reaches Retwho, and see whether Retwho may change anything at the POS."
+        />
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          <SyncDeskStore shopId={shopId} />
           <PosWritePolicy shopId={shopId} />
-
-          <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
-            <div className="flex items-start gap-3">
-              <span
-                className={cn(
-                  "flex size-10 shrink-0 items-center justify-center rounded-full",
-                  mode.badge,
-                )}
-              >
-                {connected ? (
-                  <CheckCircle2 className="size-5" />
-                ) : (
-                  <Link2 className="size-5" />
-                )}
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">
-                  {mode.title}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {mode.text}
-                </p>
-              </div>
-            </div>
-
-            {data.mode === "own" && (
-              <dl className="mt-4 space-y-1.5 text-xs">
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted-foreground">POS name</dt>
-                  <dd className="font-medium text-foreground">{data.name}</dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted-foreground">License key</dt>
-                  <dd className="font-mono font-medium text-foreground">
-                    {data.licenseHint ?? "not readable"}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted-foreground">Connected on</dt>
-                  <dd className="text-right font-medium text-foreground">
-                    {when(data.lastConnectedAt)}
-                  </dd>
-                </div>
-              </dl>
-            )}
-
-            {data.lastError && (
-              <p className="mt-3 rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive">
-                Last problem: {data.lastError}
-              </p>
-            )}
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              {data.mode === "own" && (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleCheck}
-                    loading={checking}
-                    disabled={busy}
-                  >
-                    Test connection
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleDisconnect}
-                    loading={disconnecting}
-                    disabled={busy}
-                    className={cn(
-                      sure && "border-destructive text-destructive",
-                    )}
-                  >
-                    {sure ? "Click again to confirm" : "Disconnect"}
-                  </Button>
-                </>
-              )}
-              {!showForm && (
-                <Button
-                  size="sm"
-                  onClick={() => setFormOpen(true)}
-                  startIcon={<Plug className="size-3.5" />}
-                >
-                  Connect a different POS
-                </Button>
-              )}
-              {data.mode === "own" && <PosButtonsHelp />}
-            </div>
-          </div>
-
-          {!data.panelConfigured && (
-            <p className="flex items-start gap-2 rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive">
-              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-              This server has no POS panel ID set, so connecting is not possible
-              yet.
-            </p>
-          )}
-
-          {showForm && (
-            <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
-              <h2 className="text-sm font-semibold text-foreground">
-                {connected ? "Connect a different POS" : "Connect the POS"}
-              </h2>
-              <p className="mt-0.5 mb-4 text-xs text-muted-foreground">
-                The key is tried with the POS first and saved only if the POS
-                accepts it. It is stored scrambled and never shown again except
-                its last four characters.
-              </p>
-
-              {error && (
-                <p
-                  role="alert"
-                  className="mb-4 flex items-start gap-2 rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive"
-                >
-                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                  {error}
-                </p>
-              )}
-
-              <div className="space-y-4">
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-foreground">
-                    POS panel license key{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-                  <Input
-                    type={shown ? "text" : "password"}
-                    value={licenseKey}
-                    onChange={(e) => setLicenseKey(e.target.value)}
-                    placeholder="Paste the license key"
-                    autoComplete="off"
-                    spellCheck={false}
-                    disabled={busy}
-                    startIcon={
-                      <KeyRound className="size-4 text-muted-foreground" />
-                    }
-                    endIcon={
-                      <button
-                        type="button"
-                        onClick={() => setShown((value) => !value)}
-                        aria-label={shown ? "Hide the key" : "Show the key"}
-                        className="cursor-pointer text-muted-foreground hover:text-foreground"
-                      >
-                        {shown ? (
-                          <EyeOff className="size-4" />
-                        ) : (
-                          <Eye className="size-4" />
-                        )}
-                      </button>
-                    }
-                    className="bg-transparent"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-foreground">
-                    Name (optional)
-                  </label>
-                  <Input
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Main store POS"
-                    maxLength={100}
-                    disabled={busy}
-                    className="bg-transparent"
-                  />
-                </div>
-
-                <ReportWindowPicker
-                  value={reportWindow}
-                  onChange={setReportWindow}
-                  disabled={busy}
-                />
-              </div>
-
-              <div className="mt-5 flex justify-end gap-2">
-                {connected && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => setFormOpen(false)}
-                    disabled={busy}
-                  >
-                    Cancel
-                  </Button>
-                )}
-                <Button
-                  onClick={handleConnect}
-                  loading={connecting}
-                  loadingText="Connecting..."
-                  disabled={busy || !data.panelConfigured}
-                  startIcon={<Plug className="size-4" />}
-                >
-                  Connect
-                </Button>
-              </div>
-            </div>
-          )}
         </div>
-      </div>
+      </section>
+
+      {/* 6. The one repair tool */}
+      <section className="space-y-4 pt-3">
+        <SectionHeader
+          id="pos-fix"
+          icon={RotateCcw}
+          title="Fix a day"
+          text="Only needed when a stored day looks wrong. Retwho drops its own copy of that day and the connector sends it again."
+        />
+        <RetakeDay shopId={shopId} />
+      </section>
     </div>
   );
 }
@@ -424,9 +217,9 @@ function StoreHeader({ shopId }: { shopId: string }) {
         <Store className="size-5" />
       </span>
       <div className="min-w-0">
-        <h2 className="truncate text-lg font-semibold text-foreground">
+        <h1 className="truncate text-lg font-semibold text-foreground">
           {store?.companyName ?? "Retailer"}
-        </h2>
+        </h1>
         <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
           {store?.dbaName && <span>DBA: {store.dbaName}</span>}
           {(store?.city || store?.state) && (

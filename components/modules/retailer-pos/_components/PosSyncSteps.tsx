@@ -29,7 +29,7 @@ import type {
   CatalogType,
   ReportImport,
 } from "../_types/retailer-pos.types";
-import { describeWindow } from "./ReportWindowPicker";
+import { describeWindow } from "./reportWindow";
 
 export type StepState = "waiting" | "running" | "done" | "failed";
 
@@ -292,7 +292,7 @@ export default function PosSyncSteps({ shopId }: { shopId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-foreground">
-            Coming in from the POS
+            Read from the POS
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Departments first, then products, then the reports. The POS is only

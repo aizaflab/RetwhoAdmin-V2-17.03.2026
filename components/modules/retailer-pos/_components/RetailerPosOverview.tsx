@@ -18,8 +18,10 @@ import { SearchIcon } from "@/components/icons/Icons";
 import { useGetRetailerPosOverviewQuery } from "@/featured/retailer-pos/retailerPosApiSlice";
 
 import type { PosState, RetailerPosRow } from "../_types/retailer-pos.types";
+import { SYNC_MODE_META } from "../_data/syncdesk-modes";
 import PosMainSwitch from "./PosMainSwitch";
-import { describeWindow } from "./ReportWindowPicker";
+import { describeWindow } from "./reportWindow";
+import SyncDeskMainSwitch from "./SyncDeskMainSwitch";
 
 type Filter = PosState | "all";
 
@@ -138,6 +140,29 @@ export default function RetailerPosOverview({
       },
     },
     {
+      id: "syncDesk" as keyof RetailerPosRow,
+      header: "SyncDesk",
+      className: "hidden md:table-cell",
+      cell: (_value, row) =>
+        row.syncDesk ? (
+          <div className="flex flex-col items-start gap-0.5">
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                SYNC_MODE_META[row.syncDesk.mode].badge,
+              )}
+            >
+              {SYNC_MODE_META[row.syncDesk.mode].label}
+            </span>
+            <span className="text-[11px] text-muted-foreground">
+              {row.syncDesk.source === "shop" ? "its own choice" : "all stores"}
+            </span>
+          </div>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        ),
+    },
+    {
       id: "lastConnectedAt",
       header: "Connected",
       className: "hidden md:table-cell",
@@ -252,6 +277,10 @@ export default function RetailerPosOverview({
 
       <div className="mb-4">
         <PosMainSwitch />
+      </div>
+
+      <div className="mb-4">
+        <SyncDeskMainSwitch />
       </div>
 
       <div className="mb-4 flex items-center justify-between gap-3">

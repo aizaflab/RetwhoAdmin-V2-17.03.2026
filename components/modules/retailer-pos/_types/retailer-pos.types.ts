@@ -90,6 +90,12 @@ export interface RetailerPosRow {
   reports: { status: string; done: number; total: number } | null;
   window: ReportWindow | null;
   lastReadAt: string | null;
+  /** How this store moves departments and products (null: not known). */
+  syncDesk: {
+    mode: SyncMode;
+    source: SyncModeSource;
+    shopMode: SyncMode | null;
+  } | null;
 }
 
 /** `GET /admin/retailer-pos`: the summary over every retailer, and one page. */
@@ -108,6 +114,52 @@ export interface RetailerPosOverviewQuery {
   status: PosState | "all";
 }
 
+/** One piece of work a pushing connector reported (and Retwho counted). */
+export interface PushSession {
+  sessionId: string;
+  kind: "backfill" | "catalog" | "close" | "resync" | null;
+  /** `offline`: it was running, then went quiet for 5 minutes. */
+  status: "running" | "done" | "failed" | "cancelled" | "offline";
+  step: string | null;
+  connectorVersion: string | null;
+  startedAt: string;
+  lastSeenAt: string;
+  finishedAt: string | null;
+  /** What the connector says it plans to read (0: it did not say). */
+  plan: {
+    departments: number;
+    products: number;
+    periods: number;
+    reports: number;
+    fromDate: string | null;
+  };
+  /** What the connector says it has read from the POS so far. */
+  done: {
+    departments: number;
+    products: number;
+    periods: number;
+    reports: number;
+  };
+  /** What Retwho counted as saved, kept as it was, or refused. */
+  counts: Record<string, number>;
+  error: string | null;
+  recentErrors: { at: string; what: string; error: string }[];
+}
+
+/** What the admin sees about a shop whose connector pushes its data. */
+export interface PushStatus {
+  /** True once the connector has pushed in the last 30 days. */
+  pushing: boolean;
+  pushedAt: string | null;
+  connector: {
+    lastSeenAt: string | null;
+    version: string | null;
+    online: boolean;
+  };
+  openSession: PushSession | null;
+  sessions: PushSession[];
+}
+
 /** `GET .../stored`: what is saved in Retwho so far. */
 export interface StoredPos {
   periods: {
@@ -120,6 +172,8 @@ export interface StoredPos {
   };
   rollups: number;
   storage?: { usedMb?: number; budgetMb?: number } | null;
+  /** The connector's pushes and sessions (admin only). */
+  push?: PushStatus;
 }
 
 /** `GET /admin/retailer-pos/:shopId/write-policy`: what Retwho may do at this store's POS. */
@@ -149,5 +203,51 @@ export interface GlobalPosWritePolicy {
   changedAt: string | null;
   lockedDelete: boolean;
   lockedUpdate: boolean;
+  canChange: boolean;
+}
+
+/** `POST /admin/retailer-pos/:shopId/retake`: what was removed of Retwho's own copy. */
+export interface RetakeResult {
+  filename: string;
+  periodType: "Shift" | "Day";
+  removed: Record<string, number>;
+}
+
+// ---- SyncDesk: how departments and products move between Retwho and the POS ----
+
+/** auto: both ways by themselves. review: the retailer decides. off: nothing moves. */
+export type SyncMode = "auto" | "review" | "off";
+
+/** Where a store's mode comes from: its own choice, the one for all stores, or the default. */
+export type SyncModeSource = "shop" | "global" | "default";
+
+/** `GET /admin/retailer-pos/syncdesk`: the choice for ALL stores. */
+export interface SyncDeskGlobal {
+  /** The choice for all stores (null: none made yet). */
+  mode: SyncMode | null;
+  /** What a store with no choice of its own gets (review when none was made). */
+  effectiveMode: SyncMode;
+  changedAt: string | null;
+  /** Stores that have their own choice and so do not follow this one. */
+  storesWithOwnChoice: number;
+  /** Only the Super Admin can change it. */
+  canChange: boolean;
+  /** After a save with resetStores: how many stores were handed back. */
+  storesReset?: number;
+}
+
+/** `GET /admin/retailer-pos/:shopId/syncdesk`: one store. */
+export interface SyncDeskShop {
+  /** What applies to this store now. */
+  mode: SyncMode;
+  source: SyncModeSource;
+  globalMode: SyncMode | null;
+  /** This store's own choice (null: it follows all stores). */
+  shopMode: SyncMode | null;
+  changedAt: string | null;
+  /** What the POS sent that waits for the retailer. */
+  inbox: { open: number; failed: number };
+  /** What Retwho made or changed that the POS has not got. */
+  outbound: { open: number; pending: number; failed: number };
   canChange: boolean;
 }

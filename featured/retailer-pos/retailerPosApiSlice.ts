@@ -9,7 +9,11 @@ import type {
   RetailerPosOverview,
   RetailerPosOverviewQuery,
   PosWritePolicy,
+  RetakeResult,
   StoredPos,
+  SyncDeskGlobal,
+  SyncDeskShop,
+  SyncMode,
 } from "@/components/modules/retailer-pos";
 
 // A retailer's POS, run by the super admin, at `/admin/retailer-pos/:shopId`.
@@ -162,6 +166,23 @@ const retailerPosApiSlice = apiSlice.injectEndpoints({
       ],
     }),
 
+    // Forgets Retwho's OWN copy of one closed Shift or Day so the connector
+    // sends it again. Nothing is changed at the store's POS.
+    retakeRetailerPosDay: builder.mutation<
+      RetakeResult,
+      { shopId: string; filename: string; periodType?: "Shift" | "Day" }
+    >({
+      query: ({ shopId, ...body }) => ({
+        url: `${BASE}/${shopId}/retake`,
+        method: "POST",
+        body: { ...body, confirm: true },
+      }),
+      transformResponse: data<RetakeResult>,
+      invalidatesTags: (_r, _e, { shopId }) => [
+        { type: "retailerPosStored", id: shopId },
+      ],
+    }),
+
     // What Retwho may do at this store's POS (delete / update). Blocked by default.
     getRetailerPosWritePolicy: builder.query<PosWritePolicy, string>({
       query: (shopId) => `${BASE}/${shopId}/write-policy`,
@@ -208,6 +229,55 @@ const retailerPosApiSlice = apiSlice.injectEndpoints({
         { type: "retailerPosWritePolicy", id: shopId },
       ],
     }),
+
+    // SyncDesk: how departments and products move between Retwho and the POS
+    // (auto / review / off). One choice for ALL stores, and one per store that
+    // overrides it. Anyone may look; only the Super Admin changes.
+    getSyncDeskGlobal: builder.query<SyncDeskGlobal, void>({
+      query: () => `${BASE}/syncdesk`,
+      transformResponse: data<SyncDeskGlobal>,
+      providesTags: ["retailerPosSyncDesk"],
+    }),
+
+    // resetStores: true also hands every store back to this choice.
+    setSyncDeskGlobal: builder.mutation<
+      SyncDeskGlobal,
+      { mode: SyncMode; resetStores?: boolean }
+    >({
+      query: (body) => ({ url: `${BASE}/syncdesk`, method: "PUT", body }),
+      transformResponse: data<SyncDeskGlobal>,
+      invalidatesTags: [
+        "retailerPosSyncDesk",
+        { type: "retailerPos", id: "OVERVIEW" },
+      ],
+    }),
+
+    getSyncDeskShop: builder.query<SyncDeskShop, string>({
+      query: (shopId) => `${BASE}/${shopId}/syncdesk`,
+      transformResponse: data<SyncDeskShop>,
+      providesTags: (_r, _e, shopId) => [
+        { type: "retailerPosSyncDesk", id: shopId },
+        "retailerPosSyncDesk",
+      ],
+    }),
+
+    // mode: null = this store follows the choice for all stores again.
+    setSyncDeskShop: builder.mutation<
+      SyncDeskShop,
+      { shopId: string; mode: SyncMode | null }
+    >({
+      query: ({ shopId, mode }) => ({
+        url: `${BASE}/${shopId}/syncdesk`,
+        method: "PUT",
+        body: { mode },
+      }),
+      transformResponse: data<SyncDeskShop>,
+      invalidatesTags: (_r, _e, { shopId }) => [
+        { type: "retailerPosSyncDesk", id: shopId },
+        "retailerPosSyncDesk",
+        { type: "retailerPos", id: "OVERVIEW" },
+      ],
+    }),
   }),
 });
 
@@ -222,8 +292,13 @@ export const {
   useGetRetailerPosReportsQuery,
   useStartRetailerPosReportsMutation,
   useGetRetailerPosStoredQuery,
+  useRetakeRetailerPosDayMutation,
   useGetRetailerPosWritePolicyQuery,
   useGetRetailerPosGlobalPolicyQuery,
   useSetRetailerPosGlobalPolicyMutation,
   useSetRetailerPosWritePolicyMutation,
+  useGetSyncDeskGlobalQuery,
+  useSetSyncDeskGlobalMutation,
+  useGetSyncDeskShopQuery,
+  useSetSyncDeskShopMutation,
 } = retailerPosApiSlice;
