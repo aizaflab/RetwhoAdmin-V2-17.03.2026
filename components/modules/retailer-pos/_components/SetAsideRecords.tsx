@@ -98,7 +98,7 @@ function Group({
   const list = all ? items : items.slice(0, SHOWN);
 
   return (
-    <li className="rounded-lg border border-border bg-card p-3">
+    <li className="rounded-md border border-border/60 bg-muted/30 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold text-foreground">
           {explained.title}
@@ -106,7 +106,7 @@ function Group({
         <span className="flex items-center gap-2 text-[11px]">
           <span
             className={cn(
-              "rounded-md px-2 py-0.5 font-medium",
+              "rounded-full px-2 py-0.5 font-medium",
               explained.who === "Retry"
                 ? "bg-primary/10 text-primary"
                 : "bg-warning/15 text-foreground",
@@ -114,7 +114,7 @@ function Group({
           >
             {WHO[explained.who]}
           </span>
-          <span className="font-mono font-semibold tabular-nums text-foreground">
+          <span className="rounded-full bg-card px-2 py-0.5 font-medium tabular-nums text-foreground ring-1 ring-border/60">
             {items.length}
           </span>
         </span>
@@ -129,7 +129,7 @@ function Group({
         {list.map((item) => (
           <span
             key={`${item.type}-${item.key}`}
-            className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground"
+            className="rounded-sm border border-border/60 bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground"
             title={item.type}
           >
             {item.key}
@@ -184,9 +184,11 @@ export default function SetAsideRecords({ run }: { run?: CatalogRun }) {
     (run.counts?.department?.failed ?? 0) + (run.counts?.product?.failed ?? 0);
 
   return (
-    <div className="mt-4 rounded-xl border border-border bg-muted/30 p-3 sm:p-4">
-      <div className="flex items-start gap-2">
-        <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+    <div className="mt-4 rounded-lg border border-border border-l-2 border-l-warning bg-card p-4">
+      <div className="flex items-start gap-3">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-warning/15 text-warning">
+          <Info className="size-4" />
+        </span>
         <div>
           <h3 className="text-sm font-semibold text-foreground">
             {failed.toLocaleString("en-US")} records were set aside

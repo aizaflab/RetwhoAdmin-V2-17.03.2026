@@ -7,13 +7,19 @@ import { ArrowLeftRight } from "lucide-react";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button/Button";
+import { Skeleton } from "@/components/ui/skeleton/Skeleton";
 import {
   useGetSyncDeskGlobalQuery,
   useSetSyncDeskGlobalMutation,
 } from "@/featured/retailer-pos/retailerPosApiSlice";
 
-import { SYNC_MODE_META, SYNC_MODES } from "../_data/syncdesk-modes";
+import {
+  SYNC_MODE_ICON,
+  SYNC_MODE_META,
+  SYNC_MODES,
+} from "../_data/syncdesk-modes";
 import type { SyncMode } from "../_types/retailer-pos.types";
+import SettingCardError from "./SettingCardError";
 import SyncModePicker from "./SyncModePicker";
 
 /**
@@ -23,12 +29,21 @@ import SyncModePicker from "./SyncModePicker";
  * this one. Until somebody chooses, stores are on Review.
  */
 export default function SyncDeskMainSwitch() {
-  const { data, isLoading, isError } = useGetSyncDeskGlobalQuery();
+  const { data, isLoading, isError, refetch } = useGetSyncDeskGlobalQuery();
   const [save, { isLoading: saving }] = useSetSyncDeskGlobalMutation();
   const [picked, setPicked] = useState<SyncMode | null>(null);
   const [resetStores, setResetStores] = useState(false);
 
-  if (isLoading || isError || !data) return null;
+  if (isLoading) return <Skeleton className="h-52 w-full rounded-lg" />;
+  if (isError || !data) {
+    return (
+      <SettingCardError
+        icon={ArrowLeftRight}
+        title="SyncDesk"
+        onRetry={() => refetch()}
+      />
+    );
+  }
 
   const current = data.effectiveMode;
   // What is chosen on screen, saved or not
@@ -63,40 +78,50 @@ export default function SyncDeskMainSwitch() {
     }
   };
 
+  const disabled = !data.canChange || saving;
+
   return (
-    <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
-      <div className="flex items-start gap-3">
+    <section className="flex flex-col rounded-lg border border-border bg-card p-4">
+      <header className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            className={cn(
+              "flex size-8 shrink-0 items-center justify-center rounded-md",
+              SYNC_MODE_META[current].badge,
+            )}
+          >
+            <ArrowLeftRight className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-foreground">SyncDesk</h3>
+            <p className="text-xs text-muted-foreground">
+              How departments and products move between Retwho and the POS.
+              {!data.canChange && " Only the Super Admin can change this."}
+            </p>
+          </div>
+        </div>
         <span
           className={cn(
-            "flex size-10 shrink-0 items-center justify-center rounded-full",
+            "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
             SYNC_MODE_META[current].badge,
           )}
         >
-          <ArrowLeftRight className="size-5" />
+          {SYNC_MODE_META[current].label}
+          {data.mode === null && " · default"}
         </span>
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-foreground">
-            SyncDesk: all stores are on {SYNC_MODE_META[current].label}
-            {data.mode === null && " (nobody has chosen yet)"}
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            How departments and products move between Retwho and the POS. This
-            is the choice for every store without one of its own; a store&apos;s
-            own choice is set on that store&apos;s page (Manage).
-            {!data.canChange && " Only the Super Admin can change this."}
-          </p>
-        </div>
-      </div>
+      </header>
 
       <div className="mt-4">
         <SyncModePicker
           label="SyncDesk for all stores"
           value={shown}
-          disabled={!data.canChange || saving}
+          disabled={disabled}
           options={SYNC_MODES.map((mode) => ({
             value: mode,
             label: SYNC_MODE_META[mode].label,
+            lead: SYNC_MODE_META[mode].short,
             text: SYNC_MODE_META[mode].text,
+            icon: SYNC_MODE_ICON[mode],
           }))}
           onChange={(value) => setPicked(value as SyncMode)}
         />
@@ -138,13 +163,36 @@ export default function SyncDeskMainSwitch() {
         </div>
       )}
 
-      <p className="mt-3 text-[11px] text-muted-foreground">
-        {own > 0
-          ? `${own} store${own === 1 ? " has" : "s have"} their own choice and ${own === 1 ? "does" : "do"} not follow this.`
-          : "Every store follows this."}
-        {data.changedAt &&
-          ` Last changed ${new Date(data.changedAt).toLocaleString()}.`}
-      </p>
-    </div>
+      {/* Who follows this choice, and when it last changed */}
+      <dl className="mt-auto grid grid-cols-2 gap-2 pt-2">
+        <div className="rounded-md border border-border/60 bg-muted/30 px-3 py-2">
+          <dt className="text-[11px] text-muted-foreground">Own choice</dt>
+          <dd className="text-sm font-medium text-foreground">
+            {own > 0
+              ? `${own} store${own === 1 ? "" : "s"} (Manage)`
+              : "None, all follow"}
+          </dd>
+        </div>
+        <div className="rounded-md border border-border/60 bg-muted/30 px-3 py-2">
+          <dt className="text-[11px] text-muted-foreground">Last changed</dt>
+          <dd
+            className="text-sm font-medium text-foreground"
+            title={
+              data.changedAt
+                ? new Date(data.changedAt).toLocaleString()
+                : undefined
+            }
+          >
+            {data.changedAt
+              ? new Date(data.changedAt).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                })
+              : "Never"}
+          </dd>
+        </div>
+      </dl>
+    </section>
   );
 }

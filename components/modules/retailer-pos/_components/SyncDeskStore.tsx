@@ -2,17 +2,24 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ArrowLeftRight,
+  ArrowUpFromLine,
+  Layers,
+} from "lucide-react";
 
 import { getApiErrorMessage } from "@/lib/apiError";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button/Button";
+import { Skeleton } from "@/components/ui/skeleton/Skeleton";
 import {
   useGetSyncDeskShopQuery,
   useSetSyncDeskShopMutation,
 } from "@/featured/retailer-pos/retailerPosApiSlice";
 
 import {
+  SYNC_MODE_ICON,
   SYNC_MODE_META,
   SYNC_MODES,
   SYNC_SOURCE_LABEL,
@@ -34,13 +41,7 @@ export default function SyncDeskStore({ shopId }: { shopId: string }) {
   const [save, { isLoading: saving }] = useSetSyncDeskShopMutation();
   const [picked, setPicked] = useState<Choice | null>(null);
 
-  if (isLoading) {
-    return (
-      <div className="rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground">
-        Loading SyncDesk…
-      </div>
-    );
-  }
+  if (isLoading) return <Skeleton className="h-72 w-full rounded-lg" />;
 
   if (isError || !data) return null;
 
@@ -71,57 +72,40 @@ export default function SyncDeskStore({ shopId }: { shopId: string }) {
   };
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
-      <div className="flex items-start gap-3">
+    <section className="flex h-full flex-col rounded-lg border border-border bg-card p-4">
+      <header className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            className={cn(
+              "flex size-8 shrink-0 items-center justify-center rounded-md",
+              SYNC_MODE_META[data.mode].badge,
+            )}
+          >
+            <ArrowLeftRight className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-foreground">SyncDesk</h3>
+            <p className="truncate text-xs text-muted-foreground">
+              {SYNC_MODE_META[data.mode].short},{" "}
+              {SYNC_SOURCE_LABEL[data.source]}.
+              {!data.canChange && " Only the Super Admin can change this."}
+            </p>
+          </div>
+        </div>
         <span
+          title={
+            data.changedAt
+              ? `Last changed ${new Date(data.changedAt).toLocaleString()}`
+              : undefined
+          }
           className={cn(
-            "flex size-10 shrink-0 items-center justify-center rounded-full",
+            "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
             SYNC_MODE_META[data.mode].badge,
           )}
         >
-          <ArrowLeftRight className="size-5" />
+          {SYNC_MODE_META[data.mode].label}
         </span>
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-foreground">
-            SyncDesk: {SYNC_MODE_META[data.mode].label}
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {SYNC_MODE_META[data.mode].short} ({SYNC_SOURCE_LABEL[data.source]}
-            ).
-          </p>
-        </div>
-      </div>
-
-      <dl className="mt-4 grid grid-cols-2 gap-2 text-xs">
-        <div className="rounded-lg bg-muted/50 p-2.5">
-          <dt className="flex items-center gap-1 text-muted-foreground">
-            <ArrowDownToLine className="size-3.5" />
-            From the POS, waiting
-          </dt>
-          <dd className="mt-0.5 font-mono text-lg font-semibold text-foreground tabular-nums">
-            {data.inbox.open}
-          </dd>
-          {data.inbox.failed > 0 && (
-            <dd className="text-[11px] text-destructive">
-              {data.inbox.failed} could not be applied
-            </dd>
-          )}
-        </div>
-        <div className="rounded-lg bg-muted/50 p-2.5">
-          <dt className="flex items-center gap-1 text-muted-foreground">
-            <ArrowUpFromLine className="size-3.5" />
-            To the POS, not sent
-          </dt>
-          <dd className="mt-0.5 font-mono text-lg font-semibold text-foreground tabular-nums">
-            {data.outbound.open}
-          </dd>
-          {data.outbound.failed > 0 && (
-            <dd className="text-[11px] text-destructive">
-              {data.outbound.failed} failed
-            </dd>
-          )}
-        </div>
-      </dl>
+      </header>
 
       <div className="mt-4">
         <SyncModePicker
@@ -131,13 +115,17 @@ export default function SyncDeskStore({ shopId }: { shopId: string }) {
           options={[
             {
               value: "follow",
-              label: "Follow all stores",
-              text: `${followLabel}. Uses whatever is chosen for every store.`,
+              label: "Follow all",
+              lead: followLabel,
+              text: "Uses whatever is chosen for every store.",
+              icon: Layers,
             },
             ...SYNC_MODES.map((mode) => ({
               value: mode,
               label: SYNC_MODE_META[mode].label,
-              text: SYNC_MODE_META[mode].short,
+              lead: SYNC_MODE_META[mode].short,
+              text: SYNC_MODE_META[mode].text,
+              icon: SYNC_MODE_ICON[mode],
             })),
           ]}
           onChange={(value) => setPicked(value as Choice)}
@@ -145,7 +133,7 @@ export default function SyncDeskStore({ shopId }: { shopId: string }) {
       </div>
 
       {changed && picked && (
-        <div className="mt-3 rounded-md bg-warning/10 p-3">
+        <div className="mt-3 rounded-md border border-warning/30 border-l-2 border-l-warning bg-warning/5 p-3">
           <p className="text-xs text-foreground">
             {picked === "auto"
               ? "Auto moves this store's data in both directions without anyone looking. Deleting or changing something that is already at the POS still needs the POS switches."
@@ -166,16 +154,37 @@ export default function SyncDeskStore({ shopId }: { shopId: string }) {
         </div>
       )}
 
-      {!data.canChange && (
-        <p className="mt-3 text-[11px] text-muted-foreground">
-          Only the Super Admin can change this.
-        </p>
-      )}
-      {data.changedAt && (
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          Last changed {new Date(data.changedAt).toLocaleString()}.
-        </p>
-      )}
-    </div>
+      {/* What is waiting in each direction */}
+      <dl className="mt-auto grid grid-cols-2 gap-2 pt-2">
+        <div className="rounded-md border border-border/60 bg-muted/30 px-3 py-2">
+          <dt className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            <ArrowDownToLine className="size-3" />
+            From the POS, waiting
+          </dt>
+          <dd className="text-sm font-medium text-foreground tabular-nums">
+            {data.inbox.open}
+            {data.inbox.failed > 0 && (
+              <span className="ml-1.5 text-[11px] font-normal text-destructive">
+                {data.inbox.failed} could not be applied
+              </span>
+            )}
+          </dd>
+        </div>
+        <div className="rounded-md border border-border/60 bg-muted/30 px-3 py-2">
+          <dt className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            <ArrowUpFromLine className="size-3" />
+            To the POS, not sent
+          </dt>
+          <dd className="text-sm font-medium text-foreground tabular-nums">
+            {data.outbound.open}
+            {data.outbound.failed > 0 && (
+              <span className="ml-1.5 text-[11px] font-normal text-destructive">
+                {data.outbound.failed} failed
+              </span>
+            )}
+          </dd>
+        </div>
+      </dl>
+    </section>
   );
 }

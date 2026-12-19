@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Link2,
   Store,
@@ -55,12 +56,52 @@ const STATE_META: Record<
   },
 };
 
-const TILES: { key: Filter; label: string; icon: typeof Store }[] = [
-  { key: "all", label: "All retailers", icon: Store },
-  { key: "connected", label: "Connected", icon: CheckCircle2 },
-  { key: "attention", label: "Needs attention", icon: AlertTriangle },
-  { key: "shared", label: "Shared default POS", icon: Link2 },
-  { key: "none", label: "No POS", icon: Unplug },
+/**
+ * One count card: `badge` is the soft tint of its share-of-all badge,
+ * `caption` the line under the number.
+ */
+const TILES: {
+  key: Filter;
+  label: string;
+  caption: string;
+  icon: typeof Store;
+  badge: string;
+}[] = [
+  {
+    key: "all",
+    label: "All retailers",
+    caption: "in Retwho",
+    icon: Store,
+    badge: "bg-primary/10 text-primary",
+  },
+  {
+    key: "connected",
+    label: "Connected",
+    caption: "own POS, working",
+    icon: CheckCircle2,
+    badge: "bg-success/10 text-success",
+  },
+  {
+    key: "attention",
+    label: "Needs attention",
+    caption: "not connected now",
+    icon: AlertTriangle,
+    badge: "bg-destructive/10 text-destructive",
+  },
+  {
+    key: "shared",
+    label: "Shared default POS",
+    caption: "server's panel",
+    icon: Link2,
+    badge: "bg-warning/15 text-warning",
+  },
+  {
+    key: "none",
+    label: "No POS",
+    caption: "nothing to read",
+    icon: Unplug,
+    badge: "bg-muted text-muted-foreground",
+  },
 ];
 
 const when = (value?: string | null) =>
@@ -201,19 +242,22 @@ export default function RetailerPosOverview({
     },
     {
       id: "actions" as keyof RetailerPosRow,
-      header: "",
-      className: "justify-end text-right",
+      header: "Action",
+      className: "text-right",
       cell: (_value, row) => (
-        <Button
-          size="sm"
-          variant={row.posState === "connected" ? "outline" : "default"}
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpen(row.shopId);
-          }}
-        >
-          {row.posState === "connected" ? "Manage" : "Connect"}
-        </Button>
+        <div className="flex justify-end">
+          <Button
+            size="sm"
+            variant={row.posState === "connected" ? "outline" : "default"}
+            className="min-w-22"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen(row.shopId);
+            }}
+          >
+            {row.posState === "connected" ? "Manage" : "Connect"}
+          </Button>
+        </div>
       ),
     },
   ];
@@ -221,10 +265,13 @@ export default function RetailerPosOverview({
   return (
     <div>
       {/* The counts, which are also the filter */}
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {TILES.map(({ key, label, icon: Icon }) => {
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        {TILES.map(({ key, label, caption, icon: Icon, badge }) => {
           const value =
             key === "all" ? summary?.total : summary?.[key as PosState];
+          const total = summary?.total ?? 0;
+          const share =
+            total > 0 ? Math.round(((value ?? 0) / total) * 100) : 0;
           const active = filter === key;
 
           return (
@@ -237,49 +284,78 @@ export default function RetailerPosOverview({
               }}
               aria-pressed={active}
               className={cn(
-                "cursor-pointer rounded-xl border p-3 text-left transition-colors",
+                "flex cursor-pointer flex-col rounded-lg border p-1 text-left transition-colors",
                 active
-                  ? "border-primary bg-primary/5"
-                  : "border-border bg-card hover:border-primary/40",
+                  ? "border-border bg-muted/60"
+                  : "border-border/60 bg-muted/30 hover:bg-muted/50",
               )}
             >
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Icon
-                  className={cn(
-                    "size-3.5",
-                    key !== "all" && STATE_META[key as PosState].tile,
-                  )}
-                />
-                {label}
-              </span>
-              <span className="mt-1 block font-mono text-2xl font-semibold text-foreground tabular-nums">
-                {value ?? "–"}
-              </span>
-              {key === "connected" && summary && summary.total > 0 && (
-                <span className="text-[11px] text-muted-foreground">
-                  of {summary.total} retailers
+              <span className="flex items-center gap-2 px-2.5 py-2">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-foreground/45 text-background">
+                  <Icon className="size-3" />
                 </span>
-              )}
+                <span className="truncate text-sm font-medium text-foreground">
+                  {label}
+                </span>
+              </span>
+
+              <span className="flex flex-col rounded-md border border-border/60 bg-card px-3 py-3">
+                <span className="text-2xl leading-none font-semibold tracking-tight text-foreground tabular-nums">
+                  {value ?? "–"}
+                </span>
+                <span className="mt-2.5 flex items-center justify-between gap-2">
+                  <span className="truncate text-xs text-muted-foreground">
+                    {caption}
+                  </span>
+                  {key !== "all" && summary && (
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums",
+                        badge,
+                      )}
+                    >
+                      {share}%
+                    </span>
+                  )}
+                </span>
+              </span>
             </button>
           );
         })}
       </div>
 
       {summary && summary.shared > 0 && (
-        <p className="mb-4 flex items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-xs text-foreground">
-          <Link2 className="mt-0.5 size-3.5 shrink-0 text-warning" />
-          {summary.shared} retailer{summary.shared === 1 ? "" : "s"} read the
-          server&apos;s shared default POS panel because they have no POS of
-          their own. They are not connected to their own POS. Connect each one
-          with its own license key.
-        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border/60 border-l-2 border-l-warning bg-muted/30 py-2 pr-2 pl-3">
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-warning/15 text-warning">
+            <Link2 className="size-3" />
+          </span>
+          <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">
+              {summary.shared} of {summary.total} retailers
+            </span>{" "}
+            {summary.shared === 1 ? "uses" : "use"} the shared default POS, not
+            their own. Connect each one with its own license key.
+          </p>
+          {filter !== "shared" && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 shrink-0 px-2 text-xs"
+              onClick={() => {
+                setFilter("shared");
+                setPage(1);
+              }}
+            >
+              Show them
+              <ArrowRight className="size-3.5" />
+            </Button>
+          )}
+        </div>
       )}
 
-      <div className="mb-4">
+      {/* Side by side when both show; one alone takes the whole row */}
+      <div className="mt-5 mb-6 flex flex-col gap-4 xl:flex-row *:min-w-0 *:flex-1">
         <PosMainSwitch />
-      </div>
-
-      <div className="mb-4">
         <SyncDeskMainSwitch />
       </div>
 

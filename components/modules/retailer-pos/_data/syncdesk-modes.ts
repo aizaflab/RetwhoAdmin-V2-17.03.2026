@@ -1,3 +1,5 @@
+import { Eye, PauseCircle, Zap, type LucideIcon } from "lucide-react";
+
 import type { SyncMode, SyncModeSource } from "../_types/retailer-pos.types";
 
 /**
@@ -30,6 +32,13 @@ export const SYNC_MODE_META: Record<
 };
 
 export const SYNC_MODES: SyncMode[] = ["auto", "review", "off"];
+
+/** The icon shown next to each mode in the pickers. */
+export const SYNC_MODE_ICON: Record<SyncMode, LucideIcon> = {
+  auto: Zap,
+  review: Eye,
+  off: PauseCircle,
+};
 
 /** Where a store's mode comes from, in a few words. */
 export const SYNC_SOURCE_LABEL: Record<SyncModeSource, string> = {

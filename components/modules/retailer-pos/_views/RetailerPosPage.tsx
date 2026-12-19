@@ -8,7 +8,9 @@ import {
   ArrowLeft,
   Database,
   Info,
+  KeyRound,
   MapPin,
+  MousePointerClick,
   RotateCcw,
   ShieldCheck,
   Store,
@@ -62,13 +64,16 @@ function SectionNav() {
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
-    <nav aria-label="Parts of this page" className="flex flex-wrap gap-2">
+    <nav
+      aria-label="Parts of this page"
+      className="flex flex-wrap gap-1 rounded-md border border-border/60 bg-muted/30 p-1"
+    >
       {SECTIONS.map(({ id, label, icon: Icon }) => (
         <button
           key={id}
           type="button"
           onClick={() => jump(id)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground hover:shadow-xs"
         >
           <Icon className="size-3.5" />
           {label}
@@ -114,9 +119,12 @@ function RetailerPos({ shopId }: { shopId: string }) {
   if (isLoading) {
     return (
       <div aria-busy="true" className="space-y-4">
-        <Skeleton className="h-28 w-full rounded-2xl" />
-        <Skeleton className="h-36 w-full rounded-2xl" />
-        <Skeleton className="h-64 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <Skeleton className="h-52 w-full rounded-lg xl:col-span-2" />
+          <Skeleton className="h-52 w-full rounded-lg" />
+        </div>
+        <Skeleton className="h-10 w-full rounded-md" />
+        <Skeleton className="h-64 w-full rounded-lg" />
       </div>
     );
   }
@@ -138,54 +146,55 @@ function RetailerPos({ shopId }: { shopId: string }) {
   const connected = data.mode === "own" && data.connected;
 
   return (
-    <div className="space-y-5">
-      {/* 1. The connection, with the Connect button at the top */}
-      <PosConnectionCard shopId={shopId} data={data} />
+    <div className="space-y-6">
+      {/* 1. The connection (with its actions) beside how far the setup is */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <div className="xl:col-span-2">
+          <PosConnectionCard shopId={shopId} data={data} />
+        </div>
+        <SetupJourney shopId={shopId} connection={data} />
+      </div>
 
-      {/* 2. How far the setup is */}
-      <SetupJourney shopId={shopId} connection={data} />
+      <div className="space-y-3">
+        <SectionNav />
 
-      <SectionNav />
-
-      {!connected && (
-        <p className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          <Info className="mt-0.5 size-4 shrink-0" />
-          Connect the POS first. The parts below fill in as soon as data starts
-          coming from it.
-        </p>
-      )}
+        {!connected && (
+          <p className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
+            <Info className="mt-0.5 size-3.5 shrink-0" />
+            Connect the POS first. The parts below fill in as soon as data
+            starts coming from it.
+          </p>
+        )}
+      </div>
 
       {/* 3. What is coming in from the POS */}
-      <section className="space-y-4 pt-3">
+      <section className="space-y-3">
         <SectionHeader
           id="pos-incoming"
           icon={ArrowDownToLine}
           title="Data coming in"
-          text="Departments, then products, then the reports are read from the POS. You can start a read again here. The POS is only read, never changed."
         />
         <PosSyncSteps shopId={shopId} />
         <PushProgress push={stored?.push} />
       </section>
 
       {/* 4. What Retwho has saved */}
-      <section className="space-y-4 pt-3">
+      <section className="space-y-3">
         <SectionHeader
           id="pos-saved"
           icon={Database}
           title="What is saved in Retwho"
-          text="The days, sales and figures Retwho now holds for this store. Records that could not be saved are set aside and listed here."
         />
         <SavedInRetwho stored={stored} />
         <SetAsideRecords run={runs?.[0]} />
       </section>
 
       {/* 5. How changes move, and the POS protection */}
-      <section className="space-y-4 pt-3">
+      <section className="space-y-3">
         <SectionHeader
           id="pos-rules"
           icon={ShieldCheck}
           title="Changes & safety"
-          text="Choose how a change made at the POS reaches Retwho, and see whether Retwho may change anything at the POS."
         />
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <SyncDeskStore shopId={shopId} />
@@ -194,13 +203,8 @@ function RetailerPos({ shopId }: { shopId: string }) {
       </section>
 
       {/* 6. The one repair tool */}
-      <section className="space-y-4 pt-3">
-        <SectionHeader
-          id="pos-fix"
-          icon={RotateCcw}
-          title="Fix a day"
-          text="Only needed when a stored day looks wrong. Retwho drops its own copy of that day and the connector sends it again."
-        />
+      <section className="space-y-3">
+        <SectionHeader id="pos-fix" icon={RotateCcw} title="Fix a day" />
         <RetakeDay shopId={shopId} />
       </section>
     </div>
@@ -213,14 +217,14 @@ function StoreHeader({ shopId }: { shopId: string }) {
 
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-        <Store className="size-5" />
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border/60 bg-muted/30 text-muted-foreground">
+        <Store className="size-4.5" />
       </span>
       <div className="min-w-0">
-        <h1 className="truncate text-lg font-semibold text-foreground">
+        <h1 className="truncate text-lg leading-tight font-semibold text-foreground">
           {store?.companyName ?? "Retailer"}
         </h1>
-        <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
           {store?.dbaName && <span>DBA: {store.dbaName}</span>}
           {(store?.city || store?.state) && (
             <span className="inline-flex items-center gap-1">
@@ -235,13 +239,27 @@ function StoreHeader({ shopId }: { shopId: string }) {
   );
 }
 
-const STEPS = [
-  ["Pick a retailer", "Choose the store from the list below."],
-  ["Enter its POS license key", "We test it with the POS before saving it."],
-  [
-    "Everything comes in",
-    "Departments, then products, then the reports are saved in Retwho.",
-  ],
+/** How connecting works, shown as a small flow beside the page title. */
+const STEPS: {
+  title: string;
+  text: string;
+  icon: LucideIcon;
+}[] = [
+  {
+    title: "Pick a retailer",
+    text: "Choose the store from the list below.",
+    icon: MousePointerClick,
+  },
+  {
+    title: "Add license key",
+    text: "We test it with the POS before saving it.",
+    icon: KeyRound,
+  },
+  {
+    title: "Data comes in",
+    text: "Departments, then products, then the reports are saved in Retwho.",
+    icon: ArrowDownToLine,
+  },
 ];
 
 /**
@@ -284,7 +302,7 @@ export default function RetailerPosPage() {
       <div className="min-h-[calc(100dvh-93px)] rounded-lg border border-border bg-card p-3 text-card-foreground sm:p-5">
         {shopId ? (
           <>
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
               <div className="flex min-w-0 items-center gap-3">
                 <Button
                   variant="outline"
@@ -316,32 +334,48 @@ export default function RetailerPosPage() {
           </>
         ) : (
           <>
-            <div className="mb-5">
-              <h1 className="text-xl font-medium sm:text-2xl">Retailer POS</h1>
-              <p className="text-sm text-muted-foreground">
-                See which retailers are connected to a POS, and connect the ones
-                that are not.
-              </p>
-            </div>
+            <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <h1 className="text-xl font-medium sm:text-2xl">
+                  Retailer POS
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                  See which retailers are connected to a POS, and connect the
+                  ones that are not.
+                </p>
+              </div>
 
-            <ol className="mb-6 grid grid-cols-1 gap-3 md:grid-cols-3">
-              {STEPS.map(([title, text], index) => (
-                <li
-                  key={title}
-                  className="flex items-start gap-3 rounded-xl bg-muted/50 p-3"
+              {/* How connecting works: one compact row, steps joined by dashes */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <ol
+                  aria-label="How to connect a POS"
+                  className="flex flex-wrap items-center gap-2"
                 >
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-                    {index + 1}
-                  </span>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">
-                      {title}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{text}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+                  {STEPS.map(({ title, text, icon: Icon }, index) => (
+                    <li
+                      key={title}
+                      title={text}
+                      className="flex items-center gap-2"
+                    >
+                      {index > 0 && (
+                        <span
+                          aria-hidden
+                          className="w-5 border-t border-dashed border-muted-foreground/40"
+                        />
+                      )}
+                      <span className="flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/30 py-1 pr-2.5 pl-1">
+                        <span className="flex size-5 items-center justify-center rounded-sm bg-foreground/45 text-background">
+                          <Icon className="size-3" />
+                        </span>
+                        <span className="text-xs font-medium text-foreground">
+                          {title}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
 
             <RetailerPosOverview onOpen={choose} />
           </>

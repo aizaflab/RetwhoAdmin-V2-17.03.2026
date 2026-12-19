@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
+  Activity,
   AlertTriangle,
   CheckCircle2,
   Eye,
@@ -10,9 +11,10 @@ import {
   KeyRound,
   Link2,
   Plug,
+  ShieldCheck,
+  Unplug,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge/Badge";
 import { Button } from "@/components/ui/button/Button";
 import { Input } from "@/components/ui/input/Input";
 import { getApiErrorMessage } from "@/lib/apiError";
@@ -21,13 +23,17 @@ import {
   useCheckRetailerPosMutation,
   useConnectRetailerPosMutation,
   useDisconnectRetailerPosMutation,
+  useGetRetailerPosReportsQuery,
 } from "@/featured/retailer-pos/retailerPosApiSlice";
 
 import type { PosConnection } from "../_types/retailer-pos.types";
 import PosButtonsHelp from "./PosButtonsHelp";
-import { DEFAULT_REPORT_WINDOW } from "./reportWindow";
+import { DEFAULT_REPORT_WINDOW, describeWindow } from "./reportWindow";
 
 const FORM_ID = "pos-connect-form";
+
+const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
 
 const when = (value?: string | null) =>
   value ? new Date(value).toLocaleString() : "never";
@@ -50,6 +56,8 @@ export default function PosConnectionCard({
   const [checkPos, { isLoading: checking }] = useCheckRetailerPosMutation();
   const [disconnectPos, { isLoading: disconnecting }] =
     useDisconnectRetailerPosMutation();
+  // Already loaded by the page, so this reads the same copy
+  const { data: report } = useGetRetailerPosReportsQuery(shopId);
 
   const [licenseKey, setLicenseKey] = useState("");
   const [name, setName] = useState("");
@@ -121,70 +129,85 @@ export default function PosConnectionCard({
 
   const title = connected ? "POS connected" : "Connect this store's POS";
   const text = connected
-    ? "This store is linked to its own POS. Its departments, products and reports come in from there. Retwho only reads the POS; it never changes it."
+    ? "Data comes in from this store's own POS. Retwho only reads it."
     : data.mode === "default"
-      ? "This store has no POS of its own yet, so it is using the server's shared default POS. Paste its own POS license key below to link it."
-      : "Nothing is connected yet, so nothing can come in. Paste the POS license key below to start.";
+      ? "Using the server's shared POS. Add this store's own license key below."
+      : "Nothing is connected yet. Paste the POS license key below to start.";
+
+  const alert =
+    "mx-4 mb-4 flex items-start gap-2 rounded-md border border-destructive/20 border-l-2 border-l-destructive bg-destructive/5 px-3 py-2 text-xs text-destructive";
 
   return (
     <section
       aria-label="POS connection"
-      className={cn(
-        "rounded-2xl border bg-card shadow-sm",
-        connected ? "border-success/30" : "border-primary/30",
-      )}
+      className="flex h-full flex-col rounded-lg border border-border bg-card"
     >
-      <div className="flex flex-wrap items-start justify-between gap-4 p-4 sm:p-5">
-        <div className="flex min-w-0 items-start gap-3">
+      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
           <span
             className={cn(
-              "flex size-11 shrink-0 items-center justify-center rounded-full",
+              "flex size-9 shrink-0 items-center justify-center rounded-md",
               connected
                 ? "bg-success/10 text-success"
-                : "bg-primary/10 text-primary",
+                : "bg-muted text-muted-foreground",
             )}
           >
             {connected ? (
-              <CheckCircle2 className="size-5" />
+              <CheckCircle2 className="size-4.5" />
             ) : (
-              <Link2 className="size-5" />
+              <Link2 className="size-4.5" />
             )}
           </span>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-              <Badge
-                variant={
+            <div className="flex items-center gap-2">
+              <h2 className="truncate text-base font-semibold text-foreground">
+                {title}
+              </h2>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
                   connected
-                    ? "success"
+                    ? "bg-success/10 text-success"
                     : data.mode === "default"
-                      ? "warning"
-                      : "secondary"
-                }
-                appearance="soft"
-                size="sm"
-                dot
+                      ? "bg-warning/15 text-warning-foreground"
+                      : "bg-muted text-muted-foreground",
+                )}
               >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    connected
+                      ? "bg-success"
+                      : data.mode === "default"
+                        ? "bg-warning"
+                        : "bg-muted-foreground",
+                  )}
+                />
                 {connected
                   ? "Connected"
                   : data.mode === "default"
                     ? "Using shared POS"
                     : "Not connected"}
-              </Badge>
+              </span>
             </div>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            <p
+              className="mt-0.5 truncate text-xs text-muted-foreground"
+              title={text}
+            >
               {text}
             </p>
           </div>
         </div>
 
         {/* The main action is always up here */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {showForm ? (
             <>
               {connected && (
                 <Button
                   variant="ghost"
+                  size="sm"
                   onClick={() => {
                     setFormOpen(false);
                     setError(null);
@@ -196,11 +219,12 @@ export default function PosConnectionCard({
               )}
               <Button
                 type="submit"
+                size="sm"
                 form={FORM_ID}
                 loading={connecting}
                 loadingText="Connecting..."
                 disabled={busy || !canConnect}
-                startIcon={<Plug className="size-4" />}
+                startIcon={<Plug className="size-3.5" />}
               >
                 {connected ? "Connect this POS" : "Connect POS"}
               </Button>
@@ -209,16 +233,19 @@ export default function PosConnectionCard({
             <>
               <Button
                 variant="outline"
+                size="sm"
                 onClick={handleCheck}
                 loading={checking}
                 disabled={busy}
+                startIcon={<Activity className="size-3.5" />}
               >
                 Test connection
               </Button>
               <Button
+                size="sm"
                 onClick={() => setFormOpen(true)}
                 disabled={busy}
-                startIcon={<Plug className="size-4" />}
+                startIcon={<Plug className="size-3.5" />}
               >
                 Use a different POS
               </Button>
@@ -228,7 +255,7 @@ export default function PosConnectionCard({
       </div>
 
       {!canConnect && (
-        <p className="mx-4 mb-4 flex items-start gap-2 rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive sm:mx-5">
+        <p className={alert}>
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           This server has no POS panel ID set, so connecting is not possible
           yet.
@@ -236,7 +263,7 @@ export default function PosConnectionCard({
       )}
 
       {data.lastError && (
-        <p className="mx-4 mb-4 flex items-start gap-2 rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive sm:mx-5">
+        <p className={alert}>
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           Last problem: {data.lastError}
         </p>
@@ -244,52 +271,96 @@ export default function PosConnectionCard({
 
       {/* Connected: who it is, and what an admin may do */}
       {data.mode === "own" && !showForm && (
-        <div className="border-t border-border px-4 py-4 sm:px-5">
-          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl bg-muted/50 p-3">
-              <dt className="text-xs text-muted-foreground">POS name</dt>
-              <dd className="mt-0.5 truncate text-sm font-semibold text-foreground">
-                {data.name}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-muted/50 p-3">
-              <dt className="text-xs text-muted-foreground">License key</dt>
-              <dd className="mt-0.5 font-mono text-sm font-semibold text-foreground">
-                {data.licenseHint ?? "not readable"}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-muted/50 p-3">
-              <dt className="text-xs text-muted-foreground">Connected on</dt>
-              <dd className="mt-0.5 text-sm font-semibold text-foreground">
-                {when(data.lastConnectedAt)}
-              </dd>
-            </div>
+        <>
+          <dl className="grid grid-cols-1 gap-2 px-4 pb-4 sm:grid-cols-3">
+            {[
+              { label: "POS name", value: data.name, mono: false },
+              {
+                label: "License key",
+                value: data.licenseHint ?? "not readable",
+                mono: true,
+              },
+              {
+                label: "Connected on",
+                value: when(data.lastConnectedAt),
+                mono: false,
+              },
+              {
+                label: "Status",
+                value: data.status
+                  ? data.status.charAt(0).toUpperCase() + data.status.slice(1)
+                  : "Connected",
+                mono: false,
+              },
+              {
+                label: "Report history",
+                value: capitalize(describeWindow(report?.window)),
+                mono: false,
+              },
+              {
+                label: "Last read",
+                value:
+                  report?.status === "running"
+                    ? "Reading now…"
+                    : report?.finishedAt
+                      ? when(report.finishedAt)
+                      : "Not yet",
+                mono: false,
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-md border border-border/60 bg-muted/30 px-3 py-2"
+              >
+                <dt className="text-[11px] text-muted-foreground">
+                  {item.label}
+                </dt>
+                <dd
+                  className={cn(
+                    "mt-0.5 truncate text-sm font-medium text-foreground",
+                    item.mono && "font-mono tracking-wide",
+                  )}
+                >
+                  {item.value}
+                </dd>
+              </div>
+            ))}
           </dl>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleDisconnect}
-              loading={disconnecting}
-              disabled={busy}
-              className={cn(sure && "border-destructive text-destructive")}
-            >
-              {sure ? "Click again to confirm" : "Disconnect"}
-            </Button>
-            {sure && (
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 rounded-b-lg border-t border-border/60 bg-muted/20 px-4 py-2.5">
+            <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <ShieldCheck className="size-3.5" />
+              Read only. Nothing is changed at the POS from here.
+            </p>
+            <div className="flex flex-wrap items-center gap-1">
+              {sure && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSure(false)}
+                  disabled={busy}
+                >
+                  Keep it connected
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setSure(false)}
+                onClick={handleDisconnect}
+                loading={disconnecting}
                 disabled={busy}
+                startIcon={<Unplug className="size-3.5" />}
+                className={cn(
+                  "text-muted-foreground hover:text-destructive",
+                  sure && "text-destructive",
+                )}
               >
-                Keep it connected
+                {sure ? "Click again to confirm" : "Disconnect"}
               </Button>
-            )}
-            <PosButtonsHelp />
+              <PosButtonsHelp />
+            </div>
           </div>
-        </div>
+        </>
       )}
 
       {/* Not connected, or switching to a different POS: the form */}
@@ -297,12 +368,12 @@ export default function PosConnectionCard({
         <form
           id={FORM_ID}
           onSubmit={handleConnect}
-          className="border-t border-border px-4 py-4 sm:px-5"
+          className="border-t border-border/60 p-4"
         >
           {error && (
             <p
               role="alert"
-              className="mb-4 flex items-start gap-2 rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive"
+              className="mb-4 flex items-start gap-2 rounded-md border border-destructive/20 border-l-2 border-l-destructive bg-destructive/5 px-3 py-2 text-xs text-destructive"
             >
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
               {error}
@@ -313,9 +384,10 @@ export default function PosConnectionCard({
             <div>
               <label
                 htmlFor="pos-license-key"
-                className="mb-1 block text-sm font-medium text-foreground"
+                className="mb-1.5 block text-xs font-medium text-foreground"
               >
-                POS panel license key <span className="text-red-500">*</span>
+                POS panel license key{" "}
+                <span className="text-destructive">*</span>
               </label>
               <Input
                 id="pos-license-key"
@@ -350,7 +422,7 @@ export default function PosConnectionCard({
             <div>
               <label
                 htmlFor="pos-name"
-                className="mb-1 block text-sm font-medium text-foreground"
+                className="mb-1.5 block text-xs font-medium text-foreground"
               >
                 Name <span className="text-muted-foreground">(optional)</span>
               </label>
@@ -367,7 +439,8 @@ export default function PosConnectionCard({
             </div>
           </div>
 
-          <p className="mt-3 text-xs text-muted-foreground">
+          <p className="mt-3 flex items-start gap-1.5 text-[11px] text-muted-foreground">
+            <ShieldCheck className="mt-px size-3.5 shrink-0" />
             The key is tried with the POS first and saved only if the POS
             accepts it. It is stored scrambled and never shown again except its
             last four characters.

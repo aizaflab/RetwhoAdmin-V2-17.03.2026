@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import {
   AlertTriangle,
+  ArrowDownToLine,
   CheckCircle2,
   FileBarChart,
   Loader2,
@@ -102,19 +103,26 @@ function Chip({
   return (
     <span
       className={cn(
-        "rounded-md px-2 py-0.5 text-[11px]",
+        "rounded-sm border px-1.5 py-0.5 text-[11px]",
         bad && value > 0
-          ? "bg-destructive/10 text-destructive"
-          : "bg-muted text-muted-foreground",
+          ? "border-destructive/20 bg-destructive/5 text-destructive"
+          : "border-border/60 bg-card text-muted-foreground",
       )}
     >
       {label}{" "}
-      <span className="font-mono font-semibold text-foreground tabular-nums">
+      <span className="font-medium text-foreground tabular-nums">
         {fmt(value)}
       </span>
     </span>
   );
 }
+
+const STATE_CHIP: Record<StepState, string> = {
+  done: "bg-success/10 text-success",
+  running: "bg-primary/10 text-primary",
+  failed: "bg-destructive/10 text-destructive",
+  waiting: "bg-muted text-muted-foreground",
+};
 
 function Step({
   title,
@@ -132,38 +140,35 @@ function Step({
   chips: { label: string; value: number; bad?: boolean }[];
 }) {
   return (
-    <div className="rounded-lg border border-border p-3">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-col rounded-md border border-border/60 bg-muted/30 p-3">
+      <div className="flex items-center gap-2.5">
         <span
           className={cn(
-            "flex size-8 shrink-0 items-center justify-center rounded-full",
-            state === "done" && "bg-success/10 text-success",
-            state === "running" && "bg-primary/10 text-primary",
-            state === "failed" && "bg-destructive/10 text-destructive",
-            state === "waiting" && "bg-muted text-muted-foreground",
+            "flex size-7 shrink-0 items-center justify-center rounded-sm",
+            STATE_CHIP[state],
           )}
         >
           {state === "done" ? (
-            <CheckCircle2 className="size-4" />
+            <CheckCircle2 className="size-3.5" />
           ) : state === "running" ? (
-            <Loader2 className="size-4 animate-spin" />
+            <Loader2 className="size-3.5 animate-spin" />
           ) : state === "failed" ? (
-            <AlertTriangle className="size-4" />
+            <AlertTriangle className="size-3.5" />
           ) : (
-            <Icon className="size-4" />
+            <Icon className="size-3.5" />
           )}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-foreground">{title}</p>
-          <p className="truncate text-xs text-muted-foreground">{note}</p>
+          <p className="text-sm font-medium text-foreground">{title}</p>
+          <p className="truncate text-[11px] text-muted-foreground">{note}</p>
         </div>
-        <span className="font-mono text-xs text-muted-foreground tabular-nums">
+        <span className="text-xs font-medium text-foreground tabular-nums">
           {percent}%
         </span>
       </div>
 
       <div
-        className="mt-2 h-2 overflow-hidden rounded-full bg-muted"
+        className="mt-3 h-1 overflow-hidden rounded-full bg-border/60"
         role="progressbar"
         aria-valuenow={percent}
         aria-valuemin={0}
@@ -173,13 +178,17 @@ function Step({
         <div
           className={cn(
             "h-full rounded-full transition-[width] duration-500",
-            state === "failed" ? "bg-destructive" : "bg-primary",
+            state === "failed"
+              ? "bg-destructive"
+              : state === "done"
+                ? "bg-success"
+                : "bg-primary",
           )}
           style={{ width: `${percent}%` }}
         />
       </div>
 
-      <div className="mt-2 flex flex-wrap gap-1.5">
+      <div className="mt-3 flex flex-wrap gap-1">
         {chips.map((chip) => (
           <Chip key={chip.label} {...chip} />
         ))}
@@ -287,17 +296,24 @@ export default function PosSyncSteps({ shopId }: { shopId: string }) {
         ? Math.min(99, Math.round((report.done / report.total) * 100))
         : 0;
 
+  const alert =
+    "flex items-start gap-2 rounded-md border border-destructive/20 border-l-2 border-l-destructive bg-destructive/5 px-3 py-2 text-xs text-destructive";
+
   return (
-    <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">
-            Read from the POS
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Departments first, then products, then the reports. The POS is only
-            read, never changed.
-          </p>
+    <div className="rounded-lg border border-border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+            <ArrowDownToLine className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-foreground">
+              Read from the POS
+            </h3>
+            <p className="truncate text-xs text-muted-foreground">
+              Departments, then products, then reports.
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -334,9 +350,16 @@ export default function PosSyncSteps({ shopId }: { shopId: string }) {
       </div>
 
       {isLoading ? (
-        <p className="mt-3 text-xs text-muted-foreground">Loading…</p>
+        <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="h-32 animate-pulse rounded-md border border-border/60 bg-muted/40"
+            />
+          ))}
+        </div>
       ) : (
-        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-3">
           {catalogStep("department", "Departments", Tag)}
           {catalogStep("product", "Products", Package)}
           <Step
@@ -365,23 +388,29 @@ export default function PosSyncSteps({ shopId }: { shopId: string }) {
         </div>
       )}
 
-      {catalogFailed && (
-        <p className="mt-3 flex items-start gap-2 rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-          {friendlyFailure(run?.error)}
-        </p>
-      )}
-      {report?.status === "failed" && (
-        <p className="mt-2 flex items-start gap-2 rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-          Reports: {friendlyFailure(report.error)}
-        </p>
-      )}
-      {run?.status === "done_with_errors" && (
-        <p className="mt-2 flex items-start gap-2 rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-          Some records were set aside. The list below says why.
-        </p>
+      {(catalogFailed ||
+        report?.status === "failed" ||
+        run?.status === "done_with_errors") && (
+        <div className="mt-3 space-y-2">
+          {catalogFailed && (
+            <p className={alert}>
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+              {friendlyFailure(run?.error)}
+            </p>
+          )}
+          {report?.status === "failed" && (
+            <p className={alert}>
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+              Reports: {friendlyFailure(report.error)}
+            </p>
+          )}
+          {run?.status === "done_with_errors" && (
+            <p className={alert}>
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+              Some records were set aside. The list below says why.
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

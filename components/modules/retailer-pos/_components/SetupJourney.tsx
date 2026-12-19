@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Check, Loader2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import {
@@ -45,7 +45,7 @@ function nextHint(stages: Stage[]): string {
 }
 
 /**
- * The whole setup in one row, so anyone can see where this retailer stands:
+ * The whole setup as a short list, so anyone can see where this retailer stands:
  * connect the POS, then departments, products and reports come in one after the
  * other. Each stage is Done, In progress, Waiting or Needs a retry.
  */
@@ -84,38 +84,42 @@ export default function SetupJourney({
       state: reportState(report, Boolean(catalogRunning)),
       text: "",
     },
-  ].map((stage): Stage => ({
-    ...stage,
-    state: stage.state as StepState,
-    text: stage.text || TEXT[stage.state as StepState],
-  }));
+  ].map(
+    (stage): Stage => ({
+      ...stage,
+      state: stage.state as StepState,
+      text: stage.text || TEXT[stage.state as StepState],
+    }),
+  );
 
   const doneCount = stages.filter((stage) => stage.state === "done").length;
 
   return (
     <section
       aria-label="Setup progress"
-      className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
+      className="flex h-full flex-col rounded-lg border border-border bg-card p-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-foreground">
           Setup progress
         </h2>
-        <p className="text-xs text-muted-foreground">
-          <span className="font-semibold text-foreground">{doneCount}</span> of{" "}
-          {stages.length} steps done
-        </p>
+        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+          {doneCount} of {stages.length} done
+        </span>
       </div>
 
-      <ol className="mt-4 grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-4">
+      <ol className="mt-4 flex-1">
         {stages.map((stage, index) => (
-          <li key={stage.label} className="relative flex flex-col items-center">
-            {/* The line that joins this step to the next one */}
+          <li
+            key={stage.label}
+            className="relative flex items-start gap-3 pb-4 last:pb-0"
+          >
+            {/* The line down to the next step */}
             {index < stages.length - 1 && (
               <span
                 aria-hidden
                 className={cn(
-                  "absolute top-4 left-1/2 hidden h-0.5 w-full sm:block",
+                  "absolute top-7 bottom-0 left-3.25 w-px",
                   stage.state === "done" ? "bg-success/40" : "bg-border",
                 )}
               />
@@ -123,7 +127,7 @@ export default function SetupJourney({
 
             <span
               className={cn(
-                "relative z-10 flex size-8 items-center justify-center rounded-full border-2 bg-card text-xs font-semibold",
+                "relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border bg-card text-[11px] font-semibold",
                 stage.state === "done" &&
                   "border-success bg-success text-white",
                 stage.state === "running" && "border-primary text-primary",
@@ -134,35 +138,38 @@ export default function SetupJourney({
               )}
             >
               {stage.state === "done" ? (
-                <Check className="size-4" strokeWidth={3} />
+                <Check className="size-3.5" strokeWidth={3} />
               ) : stage.state === "running" ? (
-                <Loader2 className="size-4 animate-spin" />
+                <Loader2 className="size-3.5 animate-spin" />
               ) : stage.state === "failed" ? (
-                <AlertTriangle className="size-4" />
+                <AlertTriangle className="size-3.5" />
               ) : (
                 index + 1
               )}
             </span>
 
-            <p className="mt-2 text-center text-sm font-semibold text-foreground">
-              {stage.label}
-            </p>
-            <p
-              className={cn(
-                "text-center text-xs",
-                stage.state === "done" && "text-success",
-                stage.state === "running" && "text-primary",
-                stage.state === "failed" && "text-destructive",
-                stage.state === "waiting" && "text-muted-foreground",
-              )}
-            >
-              {stage.text}
-            </p>
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-2 pt-1">
+              <p className="truncate text-sm font-medium text-foreground">
+                {stage.label}
+              </p>
+              <p
+                className={cn(
+                  "shrink-0 text-xs",
+                  stage.state === "done" && "text-success",
+                  stage.state === "running" && "text-primary",
+                  stage.state === "failed" && "text-destructive",
+                  stage.state === "waiting" && "text-muted-foreground",
+                )}
+              >
+                {stage.text}
+              </p>
+            </div>
           </li>
         ))}
       </ol>
 
-      <p className="mt-4 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+      <p className="mt-4 flex items-start gap-2 rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+        <ArrowRight className="mt-0.5 size-3.5 shrink-0" />
         {nextHint(stages)}
       </p>
     </section>

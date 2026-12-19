@@ -106,7 +106,7 @@ function Bar({
         </span>
       </div>
       <div
-        className="h-1.5 overflow-hidden rounded-full bg-muted"
+        className="h-1 overflow-hidden rounded-full bg-border/60"
         role="progressbar"
         aria-valuenow={percent}
         aria-valuemin={0}
@@ -138,7 +138,7 @@ function Session({ session }: { session: PushSession }) {
   );
 
   return (
-    <div className="rounded-lg border border-border bg-background p-3">
+    <div className="rounded-md border border-border/60 bg-muted/30 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium text-foreground">
@@ -238,26 +238,25 @@ export default function PushProgress({ push }: { push?: PushStatus }) {
   const showErrors = (current ?? push.sessions[0])?.recentErrors ?? [];
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
+    <div className="rounded-lg border border-border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
             <Radio className="size-4" />
           </span>
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-foreground">
               Connector pushing data
-            </h2>
-            <p className="mt-0.5 max-w-xl text-xs text-muted-foreground">
-              The connector reads the POS and sends it here. Retwho does not
-              read this store itself while the connector pushes.
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              The connector reads the POS and sends it here.
             </p>
           </div>
         </div>
 
         <span
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs",
+            "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium",
             push.connector.online
               ? "bg-success/10 text-success"
               : "bg-muted text-muted-foreground",
@@ -279,13 +278,13 @@ export default function PushProgress({ push }: { push?: PushStatus }) {
         {current ? (
           <Session session={current} />
         ) : (
-          <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+          <p className="rounded-md border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">
             No work under way right now.
           </p>
         )}
 
         {showErrors.length > 0 && (
-          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+          <div className="rounded-md border border-destructive/20 border-l-2 border-l-destructive bg-destructive/5 p-3">
             <p className="text-xs font-medium text-destructive">
               Refused ({showErrors.length} latest)
             </p>
@@ -310,7 +309,7 @@ export default function PushProgress({ push }: { push?: PushStatus }) {
             <p className="mb-1 text-[11px] font-medium text-muted-foreground">
               Earlier
             </p>
-            <ul className="divide-y divide-border rounded-lg border border-border">
+            <ul className="divide-y divide-border/60 rounded-md border border-border/60">
               {past.slice(0, 5).map((s) => (
                 <li
                   key={s.sessionId}
@@ -350,7 +349,7 @@ export default function PushProgress({ push }: { push?: PushStatus }) {
         )}
       </div>
 
-      <p className="mt-3 text-[11px] text-muted-foreground">
+      <p className="mt-3 border-t border-border/60 pt-3 text-[11px] text-muted-foreground">
         Sessions are kept for 90 days.
       </p>
     </div>
