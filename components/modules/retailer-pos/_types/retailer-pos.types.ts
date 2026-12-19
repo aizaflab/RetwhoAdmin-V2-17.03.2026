@@ -158,6 +158,22 @@ export interface PushStatus {
   };
   openSession: PushSession | null;
   sessions: PushSession[];
+  /** Everything the connector has brought in, counted with or without a session. */
+  totals?: { since: string | null; counts: Record<string, number> };
+  /** The latest calls of the connector, newest first. */
+  calls?: PushCall[];
+}
+
+/** One call of the connector that carried data. */
+export interface PushCall {
+  at: string;
+  /** e.g. `POST /departments/batch` */
+  call: string;
+  /** 200 saved, 202 accepted (being saved), 429 busy, 4xx refused. */
+  status: number;
+  items: number;
+  /** How long Retwho took to answer, in milliseconds. */
+  ms: number;
 }
 
 /** `GET .../stored`: what is saved in Retwho so far. */
