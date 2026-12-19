@@ -8,6 +8,7 @@ export type {
   PosConnection,
   PosState,
   PosWritePolicy,
+  PushCall,
   PushSession,
   PushStatus,
   ReportImport,

@@ -38,7 +38,7 @@ import PosConnectionCard from "../_components/PosConnectionCard";
 import PosSyncSteps from "../_components/PosSyncSteps";
 import PosWritePolicy from "../_components/PosWritePolicy";
 import RetailerPosOverview from "../_components/RetailerPosOverview";
-import PushProgress from "../_components/PushProgress";
+import PushProgress, { calledRecently } from "../_components/PushProgress";
 import RetakeDay from "../_components/RetakeDay";
 import SavedInRetwho from "../_components/SavedInRetwho";
 import SectionHeader from "../_components/SectionHeader";
@@ -96,7 +96,11 @@ function RetailerPos({ shopId }: { shopId: string }) {
       pollingInterval: report?.status === "running" ? 3000 : 0,
     },
   );
-  const pushRunning = stored?.push?.openSession?.status === "running";
+  // The connector is working: a session is open, or it called in the last
+  // two minutes (it may send without opening a session)
+  const pushRunning =
+    stored?.push?.openSession?.status === "running" ||
+    calledRecently(stored?.push?.calls?.[0]?.at);
 
   // While the connector has work under way, its progress is looked at again
   useEffect(() => {
